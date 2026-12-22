@@ -99,5 +99,8 @@ export function generatePrayer(
     result = result.split(key).join(value);
   }
 
-  return result;
+  // The names already start with "Ngày"/"Tháng", and so do most templates
+  return result
+    .replaceAll("ngày Ngày ", "ngày ")
+    .replaceAll("tháng Tháng ", "tháng ");
 }

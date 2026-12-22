@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@/trpc/react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -40,11 +41,6 @@ export default function ForgotPasswordPage() {
   });
 
   const requestReset = api.user.requestPasswordReset.useMutation({
-    onSuccess: () => {
-      toast.success(
-        "Nếu tài khoản với email này tồn tại, một liên kết đặt lại mật khẩu đã được gửi.",
-      );
-    },
     onError: (error) => {
       toast.error(error.message);
     },
@@ -58,7 +54,7 @@ export default function ForgotPasswordPage() {
     <AuthLayout>
       <div className="flex flex-col gap-4">
         <Card className="border border-slate-200/50 bg-white/60 shadow-sm backdrop-blur-sm dark:border-slate-800/50 dark:bg-slate-900/60">
-          <CardHeader className="space-y-1 pb-4 text-center">
+          <CardHeader className="text-center">
             <CardTitle className="text-lg font-medium text-slate-800 dark:text-slate-200">
               Quên mật khẩu
             </CardTitle>
@@ -66,11 +62,19 @@ export default function ForgotPasswordPage() {
               Nhập email để nhận liên kết đặt lại mật khẩu
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4 px-5 pb-5">
+          <CardContent className="space-y-4">
+            {requestReset.isSuccess && (
+              <Alert role="status">
+                <AlertDescription>
+                  Nếu email này có tài khoản, liên kết đặt lại mật khẩu đã được
+                  gửi. Hãy kiểm tra cả mục thư rác.
+                </AlertDescription>
+              </Alert>
+            )}
             <Form {...form}>
               <form
                 onSubmit={form.handleSubmit(onSubmit)}
-                className="space-y-3"
+                className="space-y-4"
               >
                 <FormField
                   control={form.control}
@@ -83,8 +87,8 @@ export default function ForgotPasswordPage() {
                       <FormControl>
                         <Input
                           type="email"
+                          autoComplete="email"
                           placeholder="email@example.com"
-                          className="text-sm"
                           {...field}
                         />
                       </FormControl>
@@ -94,7 +98,8 @@ export default function ForgotPasswordPage() {
                 />
                 <Button
                   type="submit"
-                  className="w-full text-sm"
+                  size="lg"
+                  className="w-full"
                   disabled={requestReset.status === "pending"}
                 >
                   {requestReset.status === "pending"
@@ -105,7 +110,7 @@ export default function ForgotPasswordPage() {
             </Form>
           </CardContent>
         </Card>
-        <div className="text-center text-xs text-slate-500">
+        <div className="text-center text-sm text-slate-500">
           Nhớ mật khẩu của bạn?{" "}
           <Link
             href="/login"

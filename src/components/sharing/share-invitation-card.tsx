@@ -3,6 +3,8 @@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useConfirmAction } from "@/components/confirm-action-dialog";
+import { getInitials } from "@/lib/vietnamese-localization";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import {
@@ -68,6 +70,7 @@ const statusConfig: Record<
 
 export function SentShareCard({ share }: SentShareCardProps) {
   const utils = api.useUtils();
+  const { confirm, ConfirmActionDialog } = useConfirmAction();
 
   const cancelShare = api.eventSharing.cancelShare.useMutation({
     onSuccess: () => {
@@ -83,17 +86,21 @@ export function SentShareCard({ share }: SentShareCardProps) {
   const StatusIcon = status.icon;
   const displayName =
     share.recipient?.name || share.recipient?.email || share.recipientEmail;
-  const initials =
-    displayName
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2) || "?";
+  const initials = getInitials(displayName);
+
+  const handleCancel = async () => {
+    const ok = await confirm(
+      "Hủy chia sẻ?",
+      `${displayName} sẽ không còn xem được sự kiện của bạn.`,
+      "Hủy chia sẻ",
+      "Giữ lại",
+    );
+    if (ok) cancelShare.mutate({ shareId: share.id });
+  };
 
   return (
-    <div className="flex items-center justify-between py-2">
-      <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+      <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
         <Avatar className="h-9 w-9">
           <AvatarImage src={share.recipient?.image || undefined} />
           <AvatarFallback className="text-xs">{initials}</AvatarFallback>
@@ -120,10 +127,9 @@ export function SentShareCard({ share }: SentShareCardProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
-            onClick={() => cancelShare.mutate({ shareId: share.id })}
+            onClick={handleCancel}
             disabled={cancelShare.status === "pending"}
-            title="Hủy chia sẻ"
+            aria-label={`Hủy chia sẻ với ${displayName}`}
           >
             {cancelShare.status === "pending" ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -133,12 +139,14 @@ export function SentShareCard({ share }: SentShareCardProps) {
           </Button>
         )}
       </div>
+      {ConfirmActionDialog}
     </div>
   );
 }
 
 export function ReceivedShareCard({ share }: ReceivedShareCardProps) {
   const utils = api.useUtils();
+  const { confirm, ConfirmActionDialog } = useConfirmAction();
 
   const respondToShare = api.eventSharing.respondToShare.useMutation({
     onSuccess: (_, variables) => {
@@ -169,20 +177,24 @@ export function ReceivedShareCard({ share }: ReceivedShareCardProps) {
   const status = statusConfig[share.status];
   const StatusIcon = status.icon;
   const displayName = share.owner.name || share.owner.email || "Ai đó";
-  const initials =
-    displayName
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2) || "?";
+  const initials = getInitials(displayName);
 
   const isPending =
     respondToShare.status === "pending" || unsubscribe.status === "pending";
 
+  const handleUnsubscribe = async () => {
+    const ok = await confirm(
+      `Hủy theo dõi ${displayName}?`,
+      "Bạn sẽ không còn thấy sự kiện của người này. Muốn xem lại, họ phải mời bạn lần nữa.",
+      "Hủy theo dõi",
+      "Giữ lại",
+    );
+    if (ok) unsubscribe.mutate({ shareId: share.id });
+  };
+
   return (
-    <div className="flex items-center justify-between py-2">
-      <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+      <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
         <Avatar className="h-9 w-9">
           <AvatarImage src={share.owner.image || undefined} />
           <AvatarFallback className="text-xs">{initials}</AvatarFallback>
@@ -203,7 +215,6 @@ export function ReceivedShareCard({ share }: ReceivedShareCardProps) {
             <Button
               variant="outline"
               size="sm"
-              className="h-8 px-2 text-xs"
               onClick={() =>
                 respondToShare.mutate({
                   shareId: share.id,
@@ -212,18 +223,11 @@ export function ReceivedShareCard({ share }: ReceivedShareCardProps) {
               }
               disabled={isPending}
             >
-              {isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  <X className="mr-1 h-3 w-3" />
-                  Từ chối
-                </>
-              )}
+              <X />
+              Từ chối
             </Button>
             <Button
               size="sm"
-              className="h-8 px-2 text-xs"
               onClick={() =>
                 respondToShare.mutate({
                   shareId: share.id,
@@ -232,38 +236,24 @@ export function ReceivedShareCard({ share }: ReceivedShareCardProps) {
               }
               disabled={isPending}
             >
-              {isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  <Check className="mr-1 h-3 w-3" />
-                  Chấp nhận
-                </>
-              )}
+              <Check className="h-3 w-3" />
+              Chấp nhận
             </Button>
           </>
         )}
         {share.status === "ACCEPTED" && (
           <>
-            <Badge
-              variant={status.variant}
-              className="flex items-center gap-1 text-xs"
-            >
-              <StatusIcon className="h-3 w-3" />
-              {status.label}
-            </Badge>
             <Button
               variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => unsubscribe.mutate({ shareId: share.id })}
+              size="sm"
+              className="text-destructive hover:text-destructive"
+              onClick={handleUnsubscribe}
               disabled={isPending}
-              title="Hủy theo dõi"
             >
               {isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Trash2 className="h-4 w-4 text-red-500" />
+                "Hủy theo dõi"
               )}
             </Button>
           </>
@@ -278,6 +268,7 @@ export function ReceivedShareCard({ share }: ReceivedShareCardProps) {
           </Badge>
         )}
       </div>
+      {ConfirmActionDialog}
     </div>
   );
 }

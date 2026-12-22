@@ -54,3 +54,9 @@ Chúng con kính mời {{danhXungToTien}} {{tenToTien}}, cùng các vị Tổ Ti
 Cúi xin hương hồn {{danhXungToTien}} và các vị Tổ tiên phù hộ độ trì cho con cháu luôn được mạnh khỏe, gia đạo bình an, công việc hanh thông, vạn sự tốt lành. Chúng con lễ bạc tâm thành, trước án kính lễ, cúi xin được phù hộ độ trì.
 
 Nam mô A Di Đà Phật! (3 lần, kèm 3 lạy)`;
+
+export const DEFAULT_TEMPLATES = {
+  mong1: DEFAULT_MONG1_TEMPLATE,
+  ram15: DEFAULT_RAM15_TEMPLATE,
+  ancestor: DEFAULT_ANCESTOR_TEMPLATE,
+};

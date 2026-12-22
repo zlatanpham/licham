@@ -1,74 +1,50 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
-import { api } from "@/trpc/react";
-import {
-  Calendar,
-  Clock,
-  Sparkles,
-  Moon,
-  Share2,
-  Flower,
-  PartyPopper,
-  Star,
-} from "lucide-react";
-import { vietnameseText } from "@/lib/vietnamese-localization";
 import { useSession } from "next-auth/react";
+import { Calendar, Flower2, Moon, Star, type LucideIcon } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateDetailDialog } from "@/components/lunar/date-detail-dialog";
+import { toWireDate } from "@/lib/event-occurrences";
 import {
-  DateDetailDialog,
-  type CalendarDayFromAPI,
-} from "./date-detail-dialog";
-import {
-  gregorianToLunar,
-  getNextImportantVietnameseLunarDate,
   daysUntilVietnam,
-  getVietnameseCulturalSignificanceText,
-  type VietnameseLunarDate,
+  getNextImportantVietnameseLunarDate,
+  gregorianToLunar,
 } from "@/lib/lunar-calendar";
-import { formatVietnameseDate } from "@/lib/vietnamese-localization";
+import { cn } from "@/lib/utils";
+import {
+  formatDaysUntil,
+  formatVietnameseDate,
+  getEventTitle,
+  vietnameseText,
+} from "@/lib/vietnamese-localization";
+import { api } from "@/trpc/react";
+
+const TONES = {
+  own: { icon: "bg-blue-100 text-blue-600", pill: "bg-blue-50 text-blue-700" },
+  shared: {
+    icon: "bg-purple-100 text-purple-600",
+    pill: "bg-purple-50 text-purple-700",
+  },
+  lunar: {
+    icon: "bg-amber-100 text-amber-600",
+    pill: "bg-amber-50 text-amber-700",
+  },
+};
 
 export function UpcomingImportantDates() {
   const { data: session } = useSession();
-  const [selectedDay, setSelectedDay] = useState<CalendarDayFromAPI | null>(
-    null,
-  );
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  // Calculate next important dates client-side - no loading needed!
-  const importantDates = useMemo(() => {
-    const nextDates = getNextImportantVietnameseLunarDate();
-
-    const mong1Data = {
-      type: "mong1" as const,
-      date: nextDates.mong1,
-      daysUntil: daysUntilVietnam(nextDates.mong1),
-      lunarInfo: nextDates.mong1Info,
-      formattedDate: formatVietnameseDate(nextDates.mong1),
-      culturalSignificance: getVietnameseCulturalSignificanceText(1),
-    };
-
-    const ramData = {
-      type: "ram" as const,
-      date: nextDates.ram,
-      daysUntil: daysUntilVietnam(nextDates.ram),
-      lunarInfo: nextDates.ramInfo,
-      formattedDate: formatVietnameseDate(nextDates.ram),
-      culturalSignificance: getVietnameseCulturalSignificanceText(15),
-    };
-
-    // Sort by date (earliest first)
-    const sortedDates = [mong1Data, ramData].sort(
-      (a, b) => a.date.getTime() - b.date.getTime(),
-    );
-
-    return {
-      dates: sortedDates,
-      nextMong1: mong1Data,
-      nextRam: ramData,
-    };
+  const lunarDays = useMemo(() => {
+    const next = getNextImportantVietnameseLunarDate();
+    return [
+      { name: vietnameseText.mong1, date: next.mong1, info: next.mong1Info },
+      { name: vietnameseText.ram, date: next.ram, info: next.ramInfo },
+    ].sort((a, b) => a.date.getTime() - b.date.getTime());
   }, []);
+
   const { data: upcomingEvents } = api.lunarEvents.getUpcoming.useQuery(
     {
       days: 30,
@@ -121,261 +97,129 @@ export function UpcomingImportantDates() {
     });
   }, [upcomingEvents, upcomingSharedEvents]);
 
-  // Use the sorted dates array calculated client-side
-  const sortedDates = importantDates.dates;
-
-  const handleDateClick = (
-    date: Date,
-    lunarInfo: VietnameseLunarDate,
-    vietnameseHoliday?: string,
-  ) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const clickedDate = new Date(date);
-    clickedDate.setHours(0, 0, 0, 0);
-
-    setSelectedDay({
-      gregorianDate: date,
-      lunarDate: lunarInfo,
-      isToday: clickedDate.getTime() === today.getTime(),
-      isCurrentMonth: true,
-      isImportant: lunarInfo.day === 1 || lunarInfo.day === 15,
-      vietnameseHoliday,
-    });
-    setIsDialogOpen(true);
-  };
-
-  const handleEventClick = (event: (typeof allUpcomingEvents)[number]) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const eventDate = new Date(event.gregorianDate);
-    eventDate.setHours(0, 0, 0, 0);
-
-    const lunarInfo = gregorianToLunar(eventDate);
-
-    // Build the events array for the dialog
-    const eventForDialog = event.isShared
-      ? undefined // Shared events are fetched by the dialog itself
-      : [
-          {
-            id: event.id,
-            title: event.title,
-            date: eventDate,
-            eventType: (event as { eventType?: string }).eventType,
-            ancestorName: (event as { ancestorName?: string | null })
-              .ancestorName,
-            ancestorPrecall: (event as { ancestorPrecall?: string | null })
-              .ancestorPrecall,
-          },
-        ];
-
-    setSelectedDay({
-      gregorianDate: eventDate,
-      lunarDate: lunarInfo,
-      isToday: eventDate.getTime() === today.getTime(),
-      isCurrentMonth: true,
-      isImportant: lunarInfo.day === 1 || lunarInfo.day === 15,
-      events: eventForDialog,
-    });
+  const openDay = (date: Date) => {
+    setSelectedDate(
+      new Date(date.getFullYear(), date.getMonth(), date.getDate()),
+    );
     setIsDialogOpen(true);
   };
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Calendar className="h-5 w-5" />
-          {vietnameseText.nextImportantDates}
-        </CardTitle>
+      <CardHeader className="px-4 sm:px-6">
+        <CardTitle>{vietnameseText.nextImportantDates}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-5">
-        {/* Section: Upcoming Events */}
+      <CardContent className="space-y-6 px-4 sm:px-6">
         {allUpcomingEvents.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-              <Sparkles className="h-4 w-4 text-amber-500" />
-              <span>Sự kiện sắp tới</span>
-            </div>
-            <div className="space-y-2">
+          <section className="space-y-3">
+            <h3 className="text-muted-foreground text-sm font-medium">
+              Sự kiện sắp tới
+            </h3>
+            <ul className="space-y-2">
               {allUpcomingEvents.slice(0, 5).map((event) => {
-                const daysUntil = daysUntilVietnam(event.gregorianDate);
-                const isShared = event.isShared;
-                const eventType = (event as { eventType?: string }).eventType;
-                const isAncestorWorship = eventType === "ancestor_worship";
-
-                // Get icon based on event type
-                const getEventIcon = () => {
-                  if (isShared) {
-                    return (
-                      <Share2 className="h-3.5 w-3.5 text-pink-600 sm:h-4 sm:w-4" />
-                    );
-                  }
-                  if (isAncestorWorship) {
-                    return (
-                      <Flower className="h-3.5 w-3.5 text-blue-600 sm:h-4 sm:w-4" />
-                    );
-                  }
-                  // Default personal event icon
-                  return (
-                    <PartyPopper className="h-3.5 w-3.5 text-blue-600 sm:h-4 sm:w-4" />
-                  );
-                };
-
-                // Get background color based on event type
-                const getIconBgColor = () => {
-                  if (isShared) return "bg-pink-100";
-                  return "bg-blue-100";
-                };
-
+                const lunar = gregorianToLunar(event.gregorianDate);
                 return (
-                  <div
-                    key={`${isShared ? "shared" : "personal"}-${event.id}`}
-                    className="group flex cursor-pointer items-center justify-between rounded-lg border bg-white p-2 transition-all hover:border-slate-200 sm:p-3"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => handleEventClick(event)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        handleEventClick(event);
-                      }
-                    }}
-                  >
-                    <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                      <div
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full sm:h-8 sm:w-8 ${getIconBgColor()}`}
-                      >
-                        {getEventIcon()}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-slate-900 sm:text-base">
-                          {event.title}
-                        </p>
-                        <p className="text-xs text-slate-500 sm:text-sm">
-                          {event.lunarDateFormatted}
-                          {isShared && event.sharedByName && (
-                            <span className="ml-1 text-pink-600">
-                              · từ {event.sharedByName}
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 sm:gap-1.5 sm:px-2.5 sm:py-1">
-                      <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                      <span>
-                        {daysUntil === 0
-                          ? "Hôm nay"
-                          : daysUntil === 1
-                            ? "Ngày mai"
-                            : `${daysUntil} ngày`}
-                      </span>
-                    </div>
-                  </div>
+                  <DayRow
+                    key={`${event.isShared ? "shared" : "personal"}-${event.id}-${event.gregorianDate.getTime()}`}
+                    tone={event.isShared ? "shared" : "own"}
+                    icon={
+                      event.eventType === "ancestor_worship"
+                        ? Flower2
+                        : Calendar
+                    }
+                    title={getEventTitle(event)}
+                    detail={`${lunar.day}/${lunar.month}${lunar.isLeapMonth ? " nhuận" : ""} ÂL · ${formatVietnameseDate(event.gregorianDate, "numeric")}`}
+                    note={event.sharedByName && `từ ${event.sharedByName}`}
+                    date={event.gregorianDate}
+                    onOpen={openDay}
+                  />
                 );
               })}
-            </div>
-          </div>
+            </ul>
+          </section>
         )}
 
-        {/* Section: Important Lunar Dates */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-            <Moon className="h-4 w-4 text-indigo-500" />
-            <span>Ngày âm lịch quan trọng</span>
-          </div>
-          <div className="space-y-2">
-            {sortedDates.map((lunarDate: (typeof sortedDates)[number]) => {
-              const isRam = lunarDate.type === "ram";
-              return (
-                <div
-                  key={lunarDate.type}
-                  className={`group flex cursor-pointer items-center justify-between rounded-lg border bg-white p-2 transition-all sm:p-3 ${
-                    isRam ? "hover:border-purple-200" : "hover:border-amber-200"
-                  }`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() =>
-                    handleDateClick(lunarDate.date, lunarDate.lunarInfo)
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleDateClick(lunarDate.date, lunarDate.lunarInfo);
-                    }
-                  }}
-                >
-                  <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                    <div
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full sm:h-8 sm:w-8 ${
-                        isRam ? "bg-purple-100" : "bg-amber-100"
-                      }`}
-                    >
-                      {lunarDate.type === "mong1" ? (
-                        <Star
-                          className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
-                            isRam ? "text-purple-600" : "text-amber-600"
-                          }`}
-                        />
-                      ) : (
-                        <Moon
-                          className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
-                            isRam ? "text-purple-600" : "text-amber-600"
-                          }`}
-                        />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900 sm:text-base">
-                        {lunarDate.type === "mong1" ? "Mồng 1" : "Rằm"}{" "}
-                        {lunarDate.lunarInfo.monthName}
-                        {lunarDate.lunarInfo.isLeapMonth && " nhuận"}
-                      </p>
-                      <p className="text-xs text-slate-500 sm:text-sm">
-                        {lunarDate.formattedDate}
-                      </p>
-                    </div>
-                  </div>
-                  <div
-                    className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium sm:gap-1.5 sm:px-2.5 sm:py-1 ${
-                      isRam
-                        ? "bg-purple-50 text-purple-700"
-                        : "bg-amber-50 text-amber-700"
-                    }`}
-                  >
-                    <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                    <span>
-                      {lunarDate.daysUntil === 0
-                        ? vietnameseText.today
-                        : lunarDate.daysUntil === 1
-                          ? vietnameseText.tomorrow
-                          : `${lunarDate.daysUntil} ngày`}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Footer Info */}
-        <div className="rounded-lg bg-slate-50 p-3 text-center">
-          <p className="text-xs text-slate-600">
-            <span className="font-medium text-amber-700">Mồng 1</span> là ngày
-            trăng non, <span className="font-medium text-amber-700">Rằm</span>{" "}
-            là ngày trăng tròn
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Cả hai ngày đều quan trọng trong văn hóa Việt Nam
-          </p>
-        </div>
+        <section className="space-y-3">
+          <h3 className="text-muted-foreground text-sm font-medium">
+            Ngày Rằm, {vietnameseText.mong1}
+          </h3>
+          <ul className="space-y-2">
+            {lunarDays.map(({ name, date, info }) => (
+              <DayRow
+                key={name}
+                tone="lunar"
+                icon={info.day === 1 ? Star : Moon}
+                title={`${name} ${info.monthName}${info.isLeapMonth ? " nhuận" : ""}`}
+                detail={formatVietnameseDate(toWireDate(date), "numeric")}
+                date={date}
+                onOpen={openDay}
+              />
+            ))}
+          </ul>
+        </section>
       </CardContent>
 
       <DateDetailDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        day={selectedDay}
+        date={selectedDate}
       />
     </Card>
+  );
+}
+
+interface DayRowProps {
+  tone: keyof typeof TONES;
+  icon: LucideIcon;
+  title: string;
+  detail: string;
+  note?: string | null;
+  date: Date;
+  onOpen: (date: Date) => void;
+}
+
+function DayRow({
+  tone,
+  icon: Icon,
+  title,
+  detail,
+  note,
+  date,
+  onOpen,
+}: DayRowProps) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onOpen(date)}
+        className="hover:bg-muted/50 focus-visible:ring-ring/50 flex w-full cursor-pointer items-center gap-3 rounded-lg border p-3 text-left transition-colors outline-none focus-visible:ring-[3px]"
+      >
+        <span
+          className={cn(
+            "flex size-8 shrink-0 items-center justify-center rounded-full",
+            TONES[tone].icon,
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-sm font-medium">{title}</span>
+          <span className="text-muted-foreground block text-xs">{detail}</span>
+          {note && (
+            <span className="block truncate text-xs text-purple-700">
+              {note}
+            </span>
+          )}
+        </span>
+        <span
+          className={cn(
+            "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium",
+            TONES[tone].pill,
+          )}
+        >
+          {formatDaysUntil(daysUntilVietnam(date))}
+        </span>
+      </button>
+    </li>
   );
 }

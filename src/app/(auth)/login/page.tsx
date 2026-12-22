@@ -93,7 +93,7 @@ function LoginForm() {
     <AuthLayout>
       <div className="flex flex-col gap-4">
         <Card className="border border-slate-200/50 bg-white/60 shadow-sm backdrop-blur-sm dark:border-slate-800/50 dark:bg-slate-900/60">
-          <CardHeader className="space-y-1 pb-4 text-center">
+          <CardHeader className="text-center">
             <CardTitle className="text-lg font-medium text-slate-800 dark:text-slate-200">
               Chào mừng trở lại
             </CardTitle>
@@ -101,7 +101,7 @@ function LoginForm() {
               Đăng nhập để tiếp tục
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4 px-5 pb-5">
+          <CardContent className="space-y-4">
             {authError && status !== "loading" && (
               <Alert variant="destructive">
                 <AlertDescription>
@@ -114,7 +114,7 @@ function LoginForm() {
             <Form {...form}>
               <form
                 onSubmit={form.handleSubmit(onSubmit)}
-                className="space-y-3"
+                className="space-y-4"
               >
                 <FormField
                   control={form.control}
@@ -127,8 +127,8 @@ function LoginForm() {
                       <FormControl>
                         <Input
                           type="email"
+                          autoComplete="email"
                           placeholder="email@example.com"
-                          className="text-sm"
                           {...field}
                         />
                       </FormControl>
@@ -141,34 +141,31 @@ function LoginForm() {
                   name="password"
                   render={({ field }) => (
                     <FormItem>
-                      <div className="flex items-center justify-between">
-                        <FormLabel className="text-sm text-slate-600 dark:text-slate-400">
-                          Mật khẩu
-                        </FormLabel>
-                        <div className="text-right text-xs">
-                          <Link
-                            href="/forgot-password"
-                            className="text-slate-500 hover:text-slate-700 hover:underline"
-                          >
-                            Quên mật khẩu?
-                          </Link>
-                        </div>
-                      </div>
+                      <FormLabel className="text-sm text-slate-600 dark:text-slate-400">
+                        Mật khẩu
+                      </FormLabel>
                       <FormControl>
                         <Input
                           type="password"
+                          autoComplete="current-password"
                           placeholder="********"
-                          className="text-sm"
                           {...field}
                         />
                       </FormControl>
                       <FormMessage />
+                      <Link
+                        href="/forgot-password"
+                        className="justify-self-end text-sm text-slate-500 hover:text-slate-700 hover:underline"
+                      >
+                        Quên mật khẩu?
+                      </Link>
                     </FormItem>
                   )}
                 />
                 <Button
                   type="submit"
-                  className="w-full text-sm"
+                  size="lg"
+                  className="w-full"
                   disabled={isPending}
                 >
                   {isPending ? "Đang đăng nhập..." : "Đăng nhập"}
@@ -177,7 +174,7 @@ function LoginForm() {
             </Form>
           </CardContent>
         </Card>
-        <div className="text-center text-xs text-slate-500">
+        <div className="text-center text-sm text-slate-500">
           Chưa có tài khoản?{" "}
           <Link
             href={

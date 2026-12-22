@@ -41,7 +41,7 @@ export default function FeaturesPage() {
           <ul className="space-y-2">
             {[
               "Tra cứu ngày âm/dương nhanh chóng",
-              "Hiển thị ngày lễ tết, rằm, mùng 1",
+              "Hiển thị ngày lễ tết, Rằm, Mồng 1",
               "Thông tin tiết khí, giờ hoàng đạo",
             ].map((item, i) => (
               <li key={i} className="flex items-center gap-2">
@@ -169,7 +169,7 @@ export default function FeaturesPage() {
           <div className="bg-primary/10 text-primary flex h-12 w-12 items-center justify-center rounded-lg">
             <Star className="h-6 w-6" />
           </div>
-          <h2 className="text-2xl font-bold">Quản Lý Sự Kiện Âm Lịch</h2>
+          <h2 className="text-2xl font-bold">Quản lý sự kiện âm lịch</h2>
           <p className="text-muted-foreground">
             Tạo và quản lý các sự kiện theo âm lịch như ngày giỗ tổ tiên, sinh
             nhật, lễ hội. Hệ thống tự động chuyển đổi sang dương lịch và gửi
@@ -196,11 +196,11 @@ export default function FeaturesPage() {
           <div className="bg-primary/10 text-primary flex h-12 w-12 items-center justify-center rounded-lg">
             <ScrollText className="h-6 w-6" />
           </div>
-          <h2 className="text-2xl font-bold">Cấu Hình Sớ Khấn</h2>
+          <h2 className="text-2xl font-bold">Cài đặt Sớ khấn</h2>
           <p className="text-muted-foreground">
             Quản lý danh sách tín chủ trong gia đình và tùy chỉnh văn khấn
             truyền thống. Hỗ trợ tự động điền thông tin vào các mẫu văn khấn cho
-            ngày mùng 1, rằm, và ngày giỗ.
+            ngày Mồng 1, Rằm, và ngày giỗ.
           </p>
           <ul className="space-y-2">
             {[
@@ -238,7 +238,7 @@ export default function FeaturesPage() {
           </Card>
           <Card className="border-primary/10 border shadow-lg">
             <CardHeader className="pb-0">
-              <CardTitle className="text-sm">Mẫu văn khấn Mùng 1</CardTitle>
+              <CardTitle className="text-sm">Mẫu văn khấn Mồng 1</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="bg-muted/50 text-muted-foreground line-clamp-4 rounded-md p-3 text-[10px] leading-relaxed italic">
@@ -313,7 +313,7 @@ export default function FeaturesPage() {
           <div className="bg-primary/10 text-primary flex h-12 w-12 items-center justify-center rounded-lg">
             <Smartphone className="h-6 w-6" />
           </div>
-          <h2 className="text-2xl font-bold">Tối Ưu Cho Di Động</h2>
+          <h2 className="text-2xl font-bold">Tối ưu cho di động</h2>
           <p className="text-muted-foreground">
             Giao diện được thiết kế hiện đại, phản hồi nhanh trên mọi thiết bị.
             Bạn có thể cài đặt ứng dụng trực tiếp từ trình duyệt lên màn hình
@@ -334,13 +334,13 @@ export default function FeaturesPage() {
         </div>
       </section>
 
-      {/* Feature 5: Xuất Lịch & Chia Sẻ */}
+      {/* Feature 5: Xuất lịch & chia sẻ */}
       <section className="grid items-center gap-8 md:grid-cols-2">
         <div className="order-2 space-y-4 md:order-1">
           <div className="bg-primary/10 text-primary flex h-12 w-12 items-center justify-center rounded-lg">
             <Download className="h-6 w-6" />
           </div>
-          <h2 className="text-2xl font-bold">Xuất Lịch & Chia Sẻ</h2>
+          <h2 className="text-2xl font-bold">Xuất lịch & chia sẻ</h2>
           <p className="text-muted-foreground">
             Xuất các sự kiện âm lịch sang các ứng dụng lịch phổ biến như Google
             Calendar, Apple Calendar và Outlook. Nhận nhắc nhở tự động trên mọi

@@ -10,10 +10,10 @@ export default function AppLayout({
     <div className="bg-background flex min-h-screen flex-col">
       {/* Header */}
       <header className="border-b">
-        <div className="container mx-auto px-4 py-4">
+        <div className="container mx-auto px-4 py-3">
           <div className="flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2 font-medium">
-              <div className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-md">
+              <div className="bg-primary text-primary-foreground flex size-9 items-center justify-center rounded-md">
                 <MoonStarIcon className="size-4" />
               </div>
               <span className="text-xl">Lịch âm</span>
@@ -34,7 +34,7 @@ export default function AppLayout({
         <div className="container mx-auto px-4 py-8">
           <div className="text-muted-foreground *:[a]:hover:text-primary flex flex-wrap justify-center gap-x-2 text-center text-xs text-balance *:[a]:underline *:[a]:underline-offset-4">
             <span>
-              Built with ❤️ by{" "}
+              Thực hiện bởi{" "}
               <a href="https://github.com/zlatanpham" className="underline">
                 Zlatan Pham
               </a>

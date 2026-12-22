@@ -125,7 +125,7 @@ export function PwaInstallBanner() {
                   Cài đặt ứng dụng để truy cập nhanh từ màn hình chính:
                 </p>
                 <Button className="w-full" onClick={triggerInstall}>
-                  <Download className="mr-1.5 h-4 w-4" />
+                  <Download className="h-4 w-4" />
                   Cài đặt ngay
                 </Button>
               </div>

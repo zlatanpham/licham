@@ -86,8 +86,8 @@ export function ExportCalendarDialog({
         <DialogHeader>
           <DialogTitle>Xuất lịch âm</DialogTitle>
           <DialogDescription>
-            Xuất các sự kiện âm lịch để nhập vào Google Calendar, Apple Calendar
-            hoặc các ứng dụng lịch khác.
+            Tải về tệp .ics để nhập vào Google Calendar, Apple Calendar, Outlook
+            hoặc ứng dụng lịch khác.
           </DialogDescription>
         </DialogHeader>
 
@@ -96,7 +96,7 @@ export function ExportCalendarDialog({
           <div className="space-y-2">
             <Label htmlFor="year-select">Chọn năm</Label>
             <Select value={selectedYear} onValueChange={setSelectedYear}>
-              <SelectTrigger>
+              <SelectTrigger id="year-select" className="w-full">
                 <SelectValue placeholder="Chọn năm" />
               </SelectTrigger>
               <SelectContent>
@@ -148,20 +148,6 @@ export function ExportCalendarDialog({
                 Sự kiện được chia sẻ
               </Label>
             </div>
-          </div>
-
-          {/* Info about export format */}
-          <div className="bg-muted rounded-lg p-3">
-            <h4 className="mb-2 text-sm font-medium">Định dạng xuất</h4>
-            <p className="text-muted-foreground text-sm">
-              File sẽ được xuất dưới định dạng iCalendar (.ics) có thể nhập vào:
-            </p>
-            <ul className="text-muted-foreground mt-1 list-inside list-disc text-sm">
-              <li>Google Calendar</li>
-              <li>Apple Calendar</li>
-              <li>Microsoft Outlook</li>
-              <li>Các ứng dụng lịch khác hỗ trợ định dạng iCalendar</li>
-            </ul>
           </div>
         </div>
 

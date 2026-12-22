@@ -36,6 +36,11 @@ export const vietnameseDateFormats = {
     month: "short" as const,
     day: "numeric" as const,
   },
+  numeric: {
+    year: "numeric" as const,
+    month: "2-digit" as const,
+    day: "2-digit" as const,
+  },
   short: {
     year: "2-digit" as const,
     month: "numeric" as const,
@@ -438,3 +443,46 @@ export const vietnameseEventCategories = {
     icon: "🌸",
   },
 };
+
+/** How far away a day is, e.g. "Hôm nay", "Ngày mai", "4 ngày nữa". */
+export function formatDaysUntil(days: number): string {
+  if (days === 0) return vietnameseText.today;
+  if (days === 1) return vietnameseText.tomorrow;
+  if (days < 0) return `${-days} ngày trước`;
+  return `${days} ngày nữa`;
+}
+
+/** Name an event goes by everywhere: a giỗ is named after the person. */
+export function getEventTitle(event: {
+  title: string;
+  eventType?: string;
+  ancestorName?: string | null;
+  ancestorPrecall?: string | null;
+}): string {
+  return event.eventType === "ancestor_worship" &&
+    event.ancestorPrecall &&
+    event.ancestorName
+    ? `Giỗ ${event.ancestorPrecall.toLocaleLowerCase("vi")} ${event.ancestorName}`
+    : event.title;
+}
+
+/** Up to two initials for an avatar. */
+export function getInitials(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .map((word) => word[0] ?? "")
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "?"
+  );
+}
+
+/** Lowercase without diacritics, so that "gio" finds "Giỗ". */
+export function toSearchKey(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/đ/g, "d");
+}

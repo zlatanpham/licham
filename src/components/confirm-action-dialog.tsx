@@ -78,8 +78,8 @@ export function useConfirmAction() {
   const confirm = (
     title: string,
     description: string,
-    confirmText = "Confirm",
-    cancelText = "Cancel",
+    confirmText = "Xác nhận",
+    cancelText = "Hủy",
     isDanger = true,
   ): Promise<boolean> => {
     return new Promise((resolve) => {

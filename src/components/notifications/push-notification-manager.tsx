@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { api } from "@/trpc/react";
 import { Button } from "@/components/ui/button";
-import { Bell, BellOff, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
+import { Bell, BellOff, AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 export function PushNotificationManager() {
@@ -158,29 +158,27 @@ export function PushNotificationManager() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
           <div
-            className={`flex h-10 w-10 items-center justify-center rounded-full ${
+            className={`flex size-8 shrink-0 items-center justify-center rounded-full ${
               isSubscribed
                 ? "bg-green-100 text-green-600"
                 : "bg-muted text-muted-foreground"
             }`}
           >
             {isSubscribed ? (
-              <Bell className="h-5 w-5" />
+              <Bell className="size-4" />
             ) : (
-              <BellOff className="h-5 w-5" />
+              <BellOff className="size-4" />
             )}
           </div>
           <div>
-            <p className="font-medium">
+            <p className="text-sm font-medium">
               {isSubscribed ? "Đã bật trên thiết bị này" : "Thông báo đẩy"}
             </p>
-            <p className="text-muted-foreground text-sm">
-              {isSubscribed
-                ? "Bạn sẽ nhận thông báo về sự kiện sắp tới"
-                : "Nhận thông báo về sự kiện âm lịch quan trọng"}
+            <p className="text-muted-foreground text-xs">
+              Gửi khoảng 9 giờ sáng, theo số ngày nhắc trước của từng sự kiện
             </p>
           </div>
         </div>
@@ -194,12 +192,12 @@ export function PushNotificationManager() {
           >
             {isUnsubscribing ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 Đang hủy...
               </>
             ) : (
               <>
-                <BellOff className="mr-2 h-4 w-4" />
+                <BellOff className="h-4 w-4" />
                 Tắt thông báo
               </>
             )}
@@ -213,12 +211,12 @@ export function PushNotificationManager() {
           >
             {isSubscribing ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 Đang đăng ký...
               </>
             ) : (
               <>
-                <Bell className="mr-2 h-4 w-4" />
+                <Bell className="h-4 w-4" />
                 Bật thông báo
               </>
             )}
@@ -230,13 +228,6 @@ export function PushNotificationManager() {
         <p className="text-muted-foreground text-sm">
           Đang bật trên {otherDevices} thiết bị khác.
         </p>
-      )}
-
-      {isSubscribed && status?.preferences?.enabled && (
-        <div className="flex items-center gap-2 text-sm text-green-600">
-          <CheckCircle className="h-4 w-4" />
-          <span>Thông báo sẽ gửi vào khoảng 09:00 hàng ngày</span>
-        </div>
       )}
     </div>
   );

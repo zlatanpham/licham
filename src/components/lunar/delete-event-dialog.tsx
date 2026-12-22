@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { getEventTitle } from "@/lib/vietnamese-localization";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
@@ -20,6 +21,9 @@ interface DeleteEventDialogProps {
   event: {
     id: string;
     title: string;
+    eventType?: string;
+    ancestorName?: string | null;
+    ancestorPrecall?: string | null;
   } | null;
 }
 
@@ -29,32 +33,21 @@ export function DeleteEventDialog({
   event,
 }: DeleteEventDialogProps) {
   const [isLoading, setIsLoading] = useState(false);
-  const isMountedRef = useRef(true);
 
   const deleteEventMutation = api.lunarEvents.delete.useMutation({
     onSuccess: () => {
-      if (isMountedRef.current) {
-        toast.success("Sự kiện đã được xóa thành công!");
-        onOpenChange(false);
-      }
+      toast.success("Sự kiện đã được xóa thành công!");
+      onOpenChange(false);
     },
     onError: (error) => {
-      if (isMountedRef.current) {
-        toast.error("Có lỗi xảy ra khi xóa sự kiện: " + error.message);
-      }
+      toast.error("Có lỗi xảy ra khi xóa sự kiện: " + error.message);
     },
   });
 
   const utils = api.useUtils();
 
-  useEffect(() => {
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
   const handleDelete = async () => {
-    if (!event || !isMountedRef.current) return;
+    if (!event) return;
 
     setIsLoading(true);
     try {
@@ -63,14 +56,9 @@ export function DeleteEventDialog({
       });
 
       // Refetch events to update the list
-      if (isMountedRef.current) {
-        await utils.lunarEvents.getAll.invalidate();
-        await utils.lunarEvents.getUpcoming.invalidate();
-      }
+      await utils.lunarEvents.invalidate();
     } finally {
-      if (isMountedRef.current) {
-        setIsLoading(false);
-      }
+      setIsLoading(false);
     }
   };
 
@@ -89,12 +77,12 @@ export function DeleteEventDialog({
         </DialogHeader>
 
         {event && (
-          <div className="py-4">
+          <div>
             <div className="bg-muted rounded-lg p-4">
               <p className="text-muted-foreground text-sm font-medium">
                 Sự kiện sẽ bị xóa:
               </p>
-              <p className="mt-1 font-semibold">{event.title}</p>
+              <p className="mt-1 font-semibold">{getEventTitle(event)}</p>
             </div>
           </div>
         )}

@@ -16,7 +16,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Save } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function PrayersPage() {
@@ -62,17 +61,14 @@ export default function PrayersPage() {
   return (
     <div className="space-y-6 py-6">
       <div>
-        <h1 className="text-2xl font-bold sm:text-3xl">Cấu hình Sớ khấn</h1>
-        <p className="text-muted-foreground text-sm sm:text-base">
-          Quản lý tín chủ và các mẫu văn khấn truyền thống
-        </p>
+        <h1 className="text-2xl font-bold sm:text-3xl">Cài đặt Sớ khấn</h1>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
         <div className="space-y-8 lg:col-span-2">
           <PetitionerList />
 
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {isLoadingTemplates ? (
               <>
                 <TemplateSkeleton />
@@ -83,20 +79,17 @@ export default function PrayersPage() {
               <>
                 <TemplateCard
                   type="mong1"
-                  title="Mùng 1"
-                  description="Văn khấn ngày Mùng Một đầu tháng"
+                  title="Văn khấn Mồng 1"
                   content={getTemplateContent("mong1")}
                 />
                 <TemplateCard
                   type="ram15"
-                  title="Ngày Rằm"
-                  description="Văn khấn ngày Rằm hàng tháng"
+                  title="Văn khấn ngày Rằm"
                   content={getTemplateContent("ram15")}
                 />
                 <TemplateCard
                   type="ancestor"
-                  title="Cúng Giỗ"
-                  description="Văn khấn ngày Giỗ Tổ Tiên"
+                  title="Văn khấn cúng giỗ"
                   content={getTemplateContent("ancestor")}
                 />
               </>
@@ -114,22 +107,22 @@ export default function PrayersPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="surname">Họ gia đình (Ví dụ: họ Nguyễn)</Label>
+                <Label htmlFor="surname">Họ gia đình</Label>
                 {isLoadingSettings ? (
-                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-9 w-full" />
                 ) : (
                   <Input
                     id="surname"
-                    placeholder="họ Nguyễn, họ Trần..."
+                    placeholder="Ví dụ: Nguyễn"
                     value={familySurname}
                     onChange={(e) => setFamilySurname(e.target.value)}
                   />
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="address">Địa chỉ (Nơi cư ngụ hiện tại)</Label>
+                <Label htmlFor="address">Địa chỉ nơi ở</Label>
                 {isLoadingSettings ? (
-                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-9 w-full" />
                 ) : (
                   <Input
                     id="address"
@@ -144,7 +137,6 @@ export default function PrayersPage() {
                 onClick={handleSaveSettings}
                 disabled={updateSettingsMutation.isPending || isLoadingSettings}
               >
-                <Save className="mr-2 h-4 w-4" />
                 Lưu cài đặt
               </Button>
             </CardContent>
@@ -183,18 +175,13 @@ function TemplateSkeleton() {
   return (
     <Card className="flex flex-col">
       <CardHeader>
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-6 w-24" />
-          <Skeleton className="h-5 w-5 rounded-full" />
-        </div>
-        <Skeleton className="mt-2 h-4 w-full" />
+        <Skeleton className="h-5 w-32" />
       </CardHeader>
       <CardContent className="flex-1">
         <Skeleton className="h-[150px] w-full rounded-md" />
       </CardContent>
       <CardFooter className="flex gap-2">
-        <Skeleton className="h-9 flex-1" />
-        <Skeleton className="h-9 w-9" />
+        <Skeleton className="h-8 flex-1" />
       </CardFooter>
     </Card>
   );

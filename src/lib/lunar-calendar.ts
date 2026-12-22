@@ -16,6 +16,7 @@ import {
   solarTermOf,
   solarToLunar,
   toJulianDay,
+  type AuspiciousHour,
 } from "./vietnamese-lunar-core";
 
 export interface VietnameseLunarDate {
@@ -242,7 +243,7 @@ export function getLeapMonth(lunarYear: number): number | null {
 /** Solar term and auspicious hours of a day. */
 export function getDayAlmanac(date: Date): {
   solarTerm: string;
-  auspiciousHours: string[];
+  auspiciousHours: AuspiciousHour[];
 } {
   const jd = toJulianDay(
     date.getFullYear(),
@@ -278,13 +279,13 @@ export function getCurrentVietnameseLunarDate(): VietnameseLunarDate {
  * Get Vietnamese lunar phase description based on day
  */
 export function getVietnameseLunarPhase(lunarDay: number): string {
-  if (lunarDay === 1) return "Trăng non (Mồng 1)";
-  if (lunarDay >= 2 && lunarDay <= 7) return "Trăng lưỡi liềm (Trăng tăng)";
-  if (lunarDay >= 8 && lunarDay <= 14) return "Trăng mập dần (Trăng tăng giá)";
-  if (lunarDay === 15) return "Trăng tròn (Rằm)";
-  if (lunarDay >= 16 && lunarDay <= 22) return "Trăng khuyết (Trăng giảm)";
-  if (lunarDay >= 23 && lunarDay <= 29) return "Trăng tàn (Trăng giảm dần)";
-  if (lunarDay === 30) return "Trăng mới (Hạc)";
+  if (lunarDay === 1) return "Trăng non";
+  if (lunarDay >= 2 && lunarDay <= 7) return "Trăng lưỡi liềm đầu tháng";
+  if (lunarDay >= 8 && lunarDay <= 14) return "Trăng tròn dần";
+  if (lunarDay === 15) return "Trăng tròn";
+  if (lunarDay >= 16 && lunarDay <= 22) return "Trăng khuyết dần";
+  if (lunarDay >= 23 && lunarDay <= 29) return "Trăng lưỡi liềm cuối tháng";
+  if (lunarDay === 30) return "Không trăng";
   return "Pha trăng không xác định";
 }
 

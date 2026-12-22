@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -61,69 +61,53 @@ export function EditEventDialog({
   );
   const [ancestorName, setAncestorName] = useState("");
   const [ancestorPrecall, setAncestorPrecall] = useState("");
-  const isMountedRef = useRef(true);
 
   const updateEventMutation = api.lunarEvents.update.useMutation({
     onSuccess: () => {
-      if (isMountedRef.current) {
-        toast.success("Sự kiện đã được cập nhật thành công!");
-        onOpenChange(false);
-      }
+      toast.success("Sự kiện đã được cập nhật thành công!");
+      onOpenChange(false);
     },
     onError: (error) => {
-      if (isMountedRef.current) {
-        toast.error("Có lỗi xảy ra khi cập nhật sự kiện: " + error.message);
-      }
+      toast.error("Có lỗi xảy ra khi cập nhật sự kiện: " + error.message);
     },
   });
 
   const utils = api.useUtils();
 
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
   const resetForm = () => {
-    if (isMountedRef.current) {
-      setTitle("");
-      setDescription("");
-      setLunarDate(EMPTY_LUNAR_DATE);
-      setRemindOnDay(true);
-      setIsRecurring(false);
-      setReminderDays("");
-      setEventType("general");
-      setAncestorName("");
-      setAncestorPrecall("");
-    }
+    setTitle("");
+    setDescription("");
+    setLunarDate(EMPTY_LUNAR_DATE);
+    setRemindOnDay(true);
+    setIsRecurring(false);
+    setReminderDays("");
+    setEventType("general");
+    setAncestorName("");
+    setAncestorPrecall("");
   };
 
   // Reset form when event changes
   useEffect(() => {
-    if (isMountedRef.current) {
-      if (event) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setTitle(event.title);
-        setDescription(event.description ?? "");
-        setLunarDate({
-          year: event.lunarYear.toString(),
-          month: event.lunarMonth.toString(),
-          day: event.lunarDay.toString(),
-          isLeapMonth: event.isLeapMonth,
-        });
-        setRemindOnDay(event.remindOnDay);
-        setIsRecurring(event.isRecurring);
-        setReminderDays(event.reminderDays.toString());
-        setEventType(
-          (event.eventType as "general" | "ancestor_worship") ?? "general",
-        );
-        setAncestorName(event.ancestorName ?? "");
-        setAncestorPrecall(event.ancestorPrecall ?? "");
-      } else {
-        resetForm();
-      }
+    if (event) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTitle(event.title);
+      setDescription(event.description ?? "");
+      setLunarDate({
+        year: event.lunarYear.toString(),
+        month: event.lunarMonth.toString(),
+        day: event.lunarDay.toString(),
+        isLeapMonth: event.isLeapMonth,
+      });
+      setRemindOnDay(event.remindOnDay);
+      setIsRecurring(event.isRecurring);
+      setReminderDays(event.reminderDays.toString());
+      setEventType(
+        (event.eventType as "general" | "ancestor_worship") ?? "general",
+      );
+      setAncestorName(event.ancestorName ?? "");
+      setAncestorPrecall(event.ancestorPrecall ?? "");
+    } else {
+      resetForm();
     }
   }, [event]);
 
@@ -156,8 +140,6 @@ export function EditEventDialog({
       return;
     }
 
-    if (!isMountedRef.current) return;
-
     setIsLoading(true);
     try {
       await updateEventMutation.mutateAsync({
@@ -176,14 +158,9 @@ export function EditEventDialog({
       });
 
       // Refetch events to update the list
-      if (isMountedRef.current) {
-        await utils.lunarEvents.getAll.invalidate();
-        await utils.lunarEvents.getUpcoming.invalidate();
-      }
+      await utils.lunarEvents.invalidate();
     } finally {
-      if (isMountedRef.current) {
-        setIsLoading(false);
-      }
+      setIsLoading(false);
     }
   };
 
