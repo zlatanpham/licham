@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/server/db";
 import { sendPushNotification } from "@/lib/notifications";
-import type webpush from "web-push";
+import type * as webpush from "web-push";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;

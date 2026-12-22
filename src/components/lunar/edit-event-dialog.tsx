@@ -79,10 +79,26 @@ export function EditEventDialog({
     };
   }, []);
 
+  const resetForm = () => {
+    if (isMountedRef.current) {
+      setTitle("");
+      setDescription("");
+      setLunarYear("");
+      setLunarMonth("");
+      setLunarDay("");
+      setIsRecurring(false);
+      setReminderDays("");
+      setEventType("general");
+      setAncestorName("");
+      setAncestorPrecall("");
+    }
+  };
+
   // Reset form when event changes
   useEffect(() => {
     if (isMountedRef.current) {
       if (event) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setTitle(event.title);
         setDescription(event.description ?? "");
         setLunarYear(event.lunarYear.toString());
@@ -100,21 +116,6 @@ export function EditEventDialog({
       }
     }
   }, [event]);
-
-  const resetForm = () => {
-    if (isMountedRef.current) {
-      setTitle("");
-      setDescription("");
-      setLunarYear("");
-      setLunarMonth("");
-      setLunarDay("");
-      setIsRecurring(false);
-      setReminderDays("");
-      setEventType("general");
-      setAncestorName("");
-      setAncestorPrecall("");
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

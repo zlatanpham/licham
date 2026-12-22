@@ -40,6 +40,7 @@ export function PushNotificationManager() {
   useEffect(() => {
     // Check if push notifications are supported
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsSupported(true);
       setPermission(Notification.permission);
     }

@@ -75,6 +75,7 @@ export function CreateEventDialog({
     if (open) {
       isMountedRef.current = true;
       if (initialLunarDate) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setLunarYear(initialLunarDate.year.toString());
         setLunarMonth(initialLunarDate.month.toString());
         setLunarDay(initialLunarDate.day.toString());

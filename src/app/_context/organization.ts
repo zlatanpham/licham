@@ -2,7 +2,7 @@
 import React, {
   createContext,
   useContext,
-  useState,
+  useMemo,
   type ReactNode,
 } from "react";
 import { api } from "@/trpc/react";
@@ -28,15 +28,13 @@ interface OrganizationProviderProps {
 export const OrganizationProvider = ({
   children,
 }: OrganizationProviderProps) => {
-  const [organization, setOrganization] = useState<Organization | null>(null);
   const { data, isLoading } =
     api.organization.getOwnedOrganization.useQuery(undefined);
 
-  React.useEffect(() => {
-    if (data) {
-      setOrganization({ id: data.id, name: data.name });
-    }
-  }, [data]);
+  const organization = useMemo<Organization | null>(
+    () => (data ? { id: data.id, name: data.name } : null),
+    [data],
+  );
 
   return React.createElement(
     OrganizationContext.Provider,

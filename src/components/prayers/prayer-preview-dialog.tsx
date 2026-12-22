@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { api } from "@/trpc/react";
-import { generatePrayer, type Petitioner } from "@/lib/prayer-utils";
+import { generatePrayer } from "@/lib/prayer-utils";
 import { Copy, Check, Printer, ScrollText } from "lucide-react";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -85,7 +85,7 @@ export function PrayerPreviewDialog({
           thangAmLich: lunarDate.monthName,
           namAmLich: lunarDate.yearName,
           ngayDuongLich: lunarDate.solarDate.toLocaleDateString("vi-VN"),
-          petitioners: petitioners as Petitioner[],
+          petitioners,
           familySurname: settings?.familySurname || undefined,
           address: settings?.address || undefined,
           tenToTien: ancestorName,
