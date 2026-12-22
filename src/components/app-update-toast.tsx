@@ -36,7 +36,7 @@ export function AppUpdateToast() {
                     }}
                     className="flex-1"
                   >
-                    <RefreshCw className="mr-1.5 h-4 w-4" />
+                    <RefreshCw className="h-4 w-4" />
                     Cập nhật ngay
                   </Button>
                   <Button

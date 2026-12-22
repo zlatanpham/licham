@@ -173,14 +173,14 @@ export function PrayerPreviewDialog({
             onClick={handlePrint}
             disabled={isLoading || !renderedContent}
           >
-            <Printer className="mr-2 h-4 w-4" />
+            <Printer className="h-4 w-4" />
             In sớ
           </Button>
           <Button onClick={handleCopy} disabled={isLoading || !renderedContent}>
             {copied ? (
-              <Check className="mr-2 h-4 w-4" />
+              <Check className="h-4 w-4" />
             ) : (
-              <Copy className="mr-2 h-4 w-4" />
+              <Copy className="h-4 w-4" />
             )}
             {copied ? "Đã sao chép" : "Sao chép"}
           </Button>

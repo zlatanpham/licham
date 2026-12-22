@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useTransition, Suspense } from "react";
+import { useTransition, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/trpc/react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -69,21 +70,8 @@ function ResetPasswordForm() {
     },
   });
 
-  useEffect(() => {
-    if (!token) {
-      toast.error(
-        "Không tìm thấy mã xác nhận. Vui lòng yêu cầu đặt lại mật khẩu mới.",
-      );
-    }
-  }, [token]);
-
   const onSubmit = async (data: ResetPasswordFormValues) => {
-    if (!token) {
-      toast.error(
-        "Không tìm thấy mã xác nhận. Vui lòng yêu cầu đặt lại mật khẩu mới.",
-      );
-      return;
-    }
+    if (!token) return;
     await confirmReset.mutateAsync({
       token,
       newPassword: data.newPassword,
@@ -95,7 +83,7 @@ function ResetPasswordForm() {
     <AuthLayout>
       <div className="flex flex-col gap-4">
         <Card className="border border-slate-200/50 bg-white/60 shadow-sm backdrop-blur-sm dark:border-slate-800/50 dark:bg-slate-900/60">
-          <CardHeader className="space-y-1 pb-4 text-center">
+          <CardHeader className="text-center">
             <CardTitle className="text-lg font-medium text-slate-800 dark:text-slate-200">
               Đặt lại mật khẩu
             </CardTitle>
@@ -103,11 +91,23 @@ function ResetPasswordForm() {
               Nhập mật khẩu mới của bạn
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4 px-5 pb-5">
+          <CardContent className="space-y-4">
+            {!token && (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  <p>
+                    Liên kết này không hợp lệ.{" "}
+                    <Link href="/forgot-password" className="underline">
+                      Yêu cầu liên kết mới
+                    </Link>
+                  </p>
+                </AlertDescription>
+              </Alert>
+            )}
             <Form {...form}>
               <form
                 onSubmit={form.handleSubmit(onSubmit)}
-                className="space-y-3"
+                className="space-y-4"
               >
                 <FormField
                   control={form.control}
@@ -120,8 +120,8 @@ function ResetPasswordForm() {
                       <FormControl>
                         <Input
                           type="password"
+                          autoComplete="new-password"
                           placeholder="********"
-                          className="text-sm"
                           {...field}
                         />
                       </FormControl>
@@ -140,8 +140,8 @@ function ResetPasswordForm() {
                       <FormControl>
                         <Input
                           type="password"
+                          autoComplete="new-password"
                           placeholder="********"
-                          className="text-sm"
                           {...field}
                         />
                       </FormControl>
@@ -151,8 +151,9 @@ function ResetPasswordForm() {
                 />
                 <Button
                   type="submit"
-                  className="w-full text-sm"
-                  disabled={!token}
+                  size="lg"
+                  className="w-full"
+                  disabled={!token || confirmReset.isPending}
                 >
                   {confirmReset.status === "pending"
                     ? "Đang đặt lại..."
@@ -162,7 +163,7 @@ function ResetPasswordForm() {
             </Form>
           </CardContent>
         </Card>
-        <div className="text-center text-xs text-slate-500">
+        <div className="text-center text-sm text-slate-500">
           <Link
             href="/login"
             className="text-slate-600 hover:text-slate-800 hover:underline"
@@ -177,7 +178,7 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense>
       <ResetPasswordForm />
     </Suspense>
   );

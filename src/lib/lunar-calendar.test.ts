@@ -72,7 +72,15 @@ describe("Vietnamese calendar (UTC+7)", () => {
       zodiacDay: "Giáp Thìn",
     });
     expect(getDayAlmanac(tet2024).solarTerm).toBe("Lập xuân");
-    expect(getDayAlmanac(tet2024).auspiciousHours).toHaveLength(6);
+    // Giáp Thìn is a Thìn day: Dần, Thìn, Tỵ, Thân, Dậu, Hợi
+    expect(getDayAlmanac(tet2024).auspiciousHours).toEqual([
+      { chi: "Dần", range: "3h–5h" },
+      { chi: "Thìn", range: "7h–9h" },
+      { chi: "Tỵ", range: "9h–11h" },
+      { chi: "Thân", range: "15h–17h" },
+      { chi: "Dậu", range: "17h–19h" },
+      { chi: "Hợi", range: "21h–23h" },
+    ]);
     expect(getDayAlmanac(new Date(2026, 11, 22)).solarTerm).toBe("Đông chí");
   });
 });
@@ -117,22 +125,22 @@ describe("Lunar Calendar Utilities", () => {
 
   describe("getLunarPhase", () => {
     it("should return correct phase for new moon", () => {
-      expect(getLunarPhase(1)).toBe("Trăng non (Mồng 1)");
+      expect(getLunarPhase(1)).toBe("Trăng non");
     });
 
     it("should return correct phase for full moon", () => {
-      expect(getLunarPhase(15)).toBe("Trăng tròn (Rằm)");
+      expect(getLunarPhase(15)).toBe("Trăng tròn");
     });
 
     it("should return correct phase for dark moon", () => {
-      expect(getLunarPhase(30)).toBe("Trăng mới (Hạc)");
+      expect(getLunarPhase(30)).toBe("Không trăng");
     });
 
     it("should return phases for intermediate days", () => {
-      expect(getLunarPhase(5)).toBe("Trăng lưỡi liềm (Trăng tăng)");
-      expect(getLunarPhase(10)).toBe("Trăng mập dần (Trăng tăng giá)");
-      expect(getLunarPhase(20)).toBe("Trăng khuyết (Trăng giảm)");
-      expect(getLunarPhase(25)).toBe("Trăng tàn (Trăng giảm dần)");
+      expect(getLunarPhase(5)).toBe("Trăng lưỡi liềm đầu tháng");
+      expect(getLunarPhase(10)).toBe("Trăng tròn dần");
+      expect(getLunarPhase(20)).toBe("Trăng khuyết dần");
+      expect(getLunarPhase(25)).toBe("Trăng lưỡi liềm cuối tháng");
     });
   });
 

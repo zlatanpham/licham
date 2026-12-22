@@ -127,7 +127,7 @@ function SignUpForm() {
           </Alert>
         )}
         <Card className="w-full border border-slate-200/50 bg-white/60 shadow-sm backdrop-blur-sm dark:border-slate-800/50 dark:bg-slate-900/60">
-          <CardHeader className="space-y-1 pb-4 text-center">
+          <CardHeader className="text-center">
             <CardTitle className="text-lg font-medium text-slate-800 dark:text-slate-200">
               Tạo tài khoản mới
             </CardTitle>
@@ -137,13 +137,13 @@ function SignUpForm() {
                 : "Nhập thông tin để tạo tài khoản"}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4 px-5 pb-5">
+          <CardContent className="space-y-4">
             <GoogleSignInButton callbackUrl={googleCallbackUrl} />
             <AuthDivider />
             <Form {...form}>
               <form
                 onSubmit={form.handleSubmit(onSubmit)}
-                className="space-y-3"
+                className="space-y-4"
               >
                 <FormField
                   control={form.control}
@@ -156,7 +156,7 @@ function SignUpForm() {
                       <FormControl>
                         <Input
                           placeholder="Tên của bạn"
-                          className="text-sm"
+                          autoComplete="name"
                           {...field}
                         />
                       </FormControl>
@@ -174,8 +174,9 @@ function SignUpForm() {
                       </FormLabel>
                       <FormControl>
                         <Input
+                          type="email"
+                          autoComplete="email"
                           placeholder="email@example.com"
-                          className="text-sm"
                           {...field}
                         />
                       </FormControl>
@@ -194,8 +195,8 @@ function SignUpForm() {
                       <FormControl>
                         <Input
                           type="password"
+                          autoComplete="new-password"
                           placeholder="********"
-                          className="text-sm"
                           {...field}
                         />
                       </FormControl>
@@ -214,8 +215,8 @@ function SignUpForm() {
                       <FormControl>
                         <Input
                           type="password"
+                          autoComplete="new-password"
                           placeholder="********"
-                          className="text-sm"
                           {...field}
                         />
                       </FormControl>
@@ -225,7 +226,8 @@ function SignUpForm() {
                 />
                 <Button
                   type="submit"
-                  className="w-full text-sm"
+                  size="lg"
+                  className="w-full"
                   disabled={registerUser.status === "pending"}
                 >
                   {registerUser.status === "pending"
@@ -236,7 +238,7 @@ function SignUpForm() {
             </Form>
           </CardContent>
         </Card>
-        <div className="text-center text-xs text-slate-500">
+        <div className="text-center text-sm text-slate-500">
           Đã có tài khoản?{" "}
           <Link
             href={

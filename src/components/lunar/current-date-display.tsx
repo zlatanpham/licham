@@ -1,48 +1,29 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { api } from "@/trpc/react";
-import {
-  vietnameseText,
-  getVietnameseDayAssessment,
-} from "@/lib/vietnamese-localization";
 import { useSession } from "next-auth/react";
-import { Calendar, Flower, Share2 } from "lucide-react";
+import { Calendar, Flower2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateDetailDialog } from "@/components/lunar/date-detail-dialog";
+import { DayAlmanac } from "@/components/lunar/day-almanac";
+import { toWireDate } from "@/lib/event-occurrences";
+import { gregorianToLunar } from "@/lib/lunar-calendar";
+import { cn } from "@/lib/utils";
 import {
-  DateDetailDialog,
-  type CalendarDayFromAPI,
-} from "./date-detail-dialog";
-import {
-  gregorianToLunar,
-  getVietnameseCanChiYear,
-  formatVietnameseLunarDate,
-} from "@/lib/lunar-calendar";
-import { formatVietnameseDate } from "@/lib/vietnamese-localization";
+  formatVietnameseDate,
+  getEventTitle,
+  getVietnameseDayAssessment,
+  vietnameseText,
+} from "@/lib/vietnamese-localization";
+import { api } from "@/trpc/react";
 
 export function CurrentDateDisplay() {
   const { data: session } = useSession();
-  const [selectedDay, setSelectedDay] = useState<CalendarDayFromAPI | null>(
-    null,
-  );
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  // Calculate lunar date client-side - no loading needed!
-  const lunarData = useMemo(() => {
-    const today = new Date();
-    const lunarDate = gregorianToLunar(today);
-    const culturalAssessment = getVietnameseDayAssessment(lunarDate.day);
-    const zodiacYear = getVietnameseCanChiYear(lunarDate.year);
-
-    return {
-      lunarDate,
-      formattedDate: formatVietnameseLunarDate(lunarDate),
-      culturalAssessment,
-      zodiacYear,
-      vietnameseDate: formatVietnameseDate(today),
-    };
-  }, []);
+  const lunarDate = useMemo(() => gregorianToLunar(new Date()), []);
+  const assessment = getVietnameseDayAssessment(lunarDate.day);
 
   // Get today's date range for fetching events
   const todayDateRange = useMemo(() => {
@@ -101,188 +82,76 @@ export function CurrentDateDisplay() {
     });
   }, [todaysEvents, todaysSharedEvents]);
 
-  const {
-    lunarDate,
-    formattedDate,
-    culturalAssessment,
-    zodiacYear,
-    vietnameseDate,
-  } = lunarData;
-
-  const handleEventClick = (event: (typeof allTodaysEvents)[number]) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const eventDate = new Date(event.gregorianDate);
-    eventDate.setHours(0, 0, 0, 0);
-
-    const lunarInfo = gregorianToLunar(eventDate);
-
-    // Build the events array for the dialog
-    const eventForDialog = event.isShared
-      ? undefined // Shared events are fetched by the dialog itself
-      : [
-          {
-            id: event.id,
-            title: event.title,
-            date: eventDate,
-            eventType: (event as { eventType?: string }).eventType,
-            ancestorName: (event as { ancestorName?: string | null })
-              .ancestorName,
-            ancestorPrecall: (event as { ancestorPrecall?: string | null })
-              .ancestorPrecall,
-          },
-        ];
-
-    setSelectedDay({
-      gregorianDate: eventDate,
-      lunarDate: lunarInfo,
-      isToday: true,
-      isCurrentMonth: true,
-      isImportant: lunarInfo.day === 1 || lunarInfo.day === 15,
-      events: eventForDialog,
-    });
-    setIsDialogOpen(true);
-  };
-
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+      <CardHeader className="px-4 sm:px-6">
+        <CardTitle className="flex min-h-6 items-center gap-2">
           {vietnameseText.currentLunarDate}
-          {(lunarDate.day === 1 || lunarDate.day === 15) && (
-            <Badge variant="secondary">
-              {lunarDate.day === 1 ? vietnameseText.mong1 : vietnameseText.ram}
-            </Badge>
-          )}
-          {culturalAssessment && (
+          {assessment.type !== "neutral" && (
             <Badge
               variant={
-                culturalAssessment.type === "auspicious"
-                  ? "default"
-                  : culturalAssessment.type === "inauspicious"
-                    ? "destructive"
-                    : "secondary"
+                assessment.type === "auspicious" ? "default" : "destructive"
               }
-              className="text-xs"
             >
-              {culturalAssessment.type === "auspicious"
-                ? "Ngày tốt"
-                : culturalAssessment.type === "inauspicious"
-                  ? "Ngày xấu"
-                  : "Bình thường"}
+              {assessment.type === "auspicious" ? "Ngày tốt" : "Ngày xấu"}
             </Badge>
           )}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 px-4 sm:px-6">
         <div>
-          <h3 className="text-primary text-2xl font-bold">{formattedDate}</h3>
-          <p className="text-muted-foreground">{vietnameseDate}</p>
-          {lunarDate.culturalSignificance && (
-            <p className="mt-1 text-sm text-blue-600">
-              {lunarDate.culturalSignificance}
-            </p>
-          )}
+          <p className="text-2xl font-bold text-balance">
+            {lunarDate.dayName} {lunarDate.monthName}
+            {lunarDate.isLeapMonth && " nhuận"}
+          </p>
+          <p className="text-muted-foreground mt-1">
+            {formatVietnameseDate(toWireDate(todayDateRange.start), "full")}
+          </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <span className="text-muted-foreground">Pha trăng:</span>
-            <p className="font-medium">{lunarDate.lunarPhase}</p>
-          </div>
-          <div>
-            <span className="text-muted-foreground">Năm:</span>
-            <p className="font-medium">{zodiacYear}</p>
-          </div>
-        </div>
+        {assessment.type !== "neutral" && (
+          <p className="text-sm">{assessment.description}</p>
+        )}
 
-        <div className="space-y-2">
-          <div className="text-muted-foreground text-xs">
-            <p>
-              Can Chi: {lunarDate.zodiacYear} năm {lunarDate.zodiacMonth} tháng{" "}
-              {lunarDate.zodiacDay} ngày
-            </p>
-          </div>
+        <DayAlmanac date={todayDateRange.start} lunarDate={lunarDate} />
 
-          {culturalAssessment && (
-            <div className="border-t pt-2">
-              <h4 className="mb-1 text-sm font-medium">
-                {culturalAssessment.title}
-              </h4>
-              <p className="text-muted-foreground text-xs">
-                {culturalAssessment.description}
-              </p>
-            </div>
-          )}
-
-          {/* Today's Events Section */}
-          {allTodaysEvents.length > 0 && (
-            <div className="pt-2">
-              <div className="space-y-2">
-                {allTodaysEvents.map((event) => {
-                  const isShared = event.isShared;
-                  const eventType = (event as { eventType?: string }).eventType;
-                  const isAncestorWorship = eventType === "ancestor_worship";
-
-                  // Get icon based on event type
-                  const getEventIcon = () => {
-                    if (isShared) {
-                      return (
-                        <Share2 className="h-3 w-3 text-pink-600 sm:h-3.5 sm:w-3.5" />
-                      );
-                    }
-                    if (isAncestorWorship) {
-                      return (
-                        <Flower className="h-3 w-3 text-blue-600 sm:h-3.5 sm:w-3.5" />
-                      );
-                    }
-                    // Default personal event icon
-                    return (
-                      <Calendar className="h-3 w-3 text-blue-600 sm:h-3.5 sm:w-3.5" />
-                    );
-                  };
-
-                  // Get background color based on event type
-                  const getIconBgColor = () => {
-                    if (isShared) return "bg-pink-100";
-                    return "bg-blue-100";
-                  };
-
-                  return (
-                    <div
-                      key={`${isShared ? "shared" : "personal"}-${event.id}`}
-                      className="group bg-card flex cursor-pointer items-center gap-2 rounded-lg border p-1.5 transition-all hover:border-slate-200 sm:gap-2 sm:p-2"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => handleEventClick(event)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          handleEventClick(event);
-                        }
-                      }}
+        {allTodaysEvents.length > 0 && (
+          <ul className="space-y-2">
+            {allTodaysEvents.map((event) => {
+              const Icon =
+                event.eventType === "ancestor_worship" ? Flower2 : Calendar;
+              return (
+                <li
+                  key={`${event.isShared ? "shared" : "personal"}-${event.id}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setIsDialogOpen(true)}
+                    className="hover:bg-muted/50 focus-visible:ring-ring/50 flex w-full cursor-pointer items-center gap-3 rounded-lg border p-2 text-left transition-colors outline-none focus-visible:ring-[3px]"
+                  >
+                    <span
+                      className={cn(
+                        "flex size-8 shrink-0 items-center justify-center rounded-full",
+                        event.isShared
+                          ? "bg-purple-100 text-purple-600"
+                          : "bg-blue-100 text-blue-600",
+                      )}
                     >
-                      <div
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full sm:h-7 sm:w-7 ${getIconBgColor()}`}
-                      >
-                        {getEventIcon()}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-medium text-slate-900 sm:text-sm">
-                          {event.title}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
+                      <Icon className="size-4" />
+                    </span>
+                    <span className="min-w-0 text-sm font-medium">
+                      {getEventTitle(event)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </CardContent>
 
       <DateDetailDialog
-        day={selectedDay}
+        date={todayDateRange.start}
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
       />

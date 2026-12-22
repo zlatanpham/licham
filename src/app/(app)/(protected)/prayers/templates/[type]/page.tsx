@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/trpc/react";
+import { useConfirmAction } from "@/components/confirm-action-dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -12,27 +14,24 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Save, ArrowLeft, RotateCcw, Info } from "lucide-react";
+import { ArrowLeft, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
-import {
-  DEFAULT_ANCESTOR_TEMPLATE,
-  DEFAULT_MONG1_TEMPLATE,
-  DEFAULT_RAM15_TEMPLATE,
-} from "@/lib/prayer-templates";
+import { DEFAULT_TEMPLATES } from "@/lib/prayer-templates";
 
 export default function TemplateEditorPage() {
   const params = useParams();
   const router = useRouter();
+  const { confirm, ConfirmActionDialog } = useConfirmAction();
   const type = params.type as "mong1" | "ram15" | "ancestor";
 
   const { data: templates, isLoading } = api.prayers.getTemplates.useQuery();
   const [content, setContent] = useState("");
 
   const templateTitle = {
-    mong1: "Văn khấn Mùng Một",
-    ram15: "Văn khấn Ngày Rằm",
-    ancestor: "Văn khấn Cúng Giỗ",
+    mong1: "Văn khấn Mồng 1",
+    ram15: "Văn khấn ngày Rằm",
+    ancestor: "Văn khấn cúng giỗ",
   }[type];
 
   useEffect(() => {
@@ -45,12 +44,7 @@ export default function TemplateEditorPage() {
         setContent(template.content);
       } else {
         // Use default if not found in DB
-        const defaultContent = {
-          mong1: DEFAULT_MONG1_TEMPLATE,
-          ram15: DEFAULT_RAM15_TEMPLATE,
-          ancestor: DEFAULT_ANCESTOR_TEMPLATE,
-        }[type];
-        setContent(defaultContent);
+        setContent(DEFAULT_TEMPLATES[type]);
       }
     }
   }, [templates, type]);
@@ -71,54 +65,52 @@ export default function TemplateEditorPage() {
     updateMutation.mutate({ type, content });
   };
 
-  const handleReset = () => {
-    if (confirm("Khôi phục về nội dung mặc định?")) {
-      const defaultContent = {
-        mong1: DEFAULT_MONG1_TEMPLATE,
-        ram15: DEFAULT_RAM15_TEMPLATE,
-        ancestor: DEFAULT_ANCESTOR_TEMPLATE,
-      }[type];
-      setContent(defaultContent);
-    }
+  const handleReset = async () => {
+    const ok = await confirm(
+      "Khôi phục mẫu mặc định?",
+      "Nội dung đang soạn sẽ được thay bằng mẫu mặc định. Thay đổi chỉ được lưu khi bạn nhấn Lưu thay đổi.",
+      "Khôi phục",
+    );
+    if (ok) setContent(DEFAULT_TEMPLATES[type]);
   };
 
-  if (isLoading) return <div className="py-6">Đang tải...</div>;
+  if (isLoading) {
+    return (
+      <div className="space-y-6 py-6">
+        <Skeleton className="h-9 w-64" />
+        <Skeleton className="h-[60vh] w-full" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 py-6">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2">
         <Button asChild variant="ghost" size="icon">
-          <Link href="/prayers">
+          <Link href="/prayers" aria-label="Quay lại Cài đặt Sớ khấn">
             <ArrowLeft className="h-5 w-5" />
           </Link>
         </Button>
         <div>
           <h1 className="text-2xl font-bold sm:text-3xl">{templateTitle}</h1>
-          <p className="text-muted-foreground text-sm sm:text-base">
-            Tùy chỉnh nội dung văn khấn
-          </p>
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
-          <Card className="min-h-[500px]">
-            <CardContent className="pt-6">
-              <Textarea
-                className="min-h-[600px] font-serif text-lg leading-relaxed"
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-              />
-            </CardContent>
-          </Card>
+          <Textarea
+            className="min-h-[60vh] p-4 font-serif text-lg leading-relaxed md:text-lg"
+            aria-label={templateTitle}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+          />
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={handleReset}>
-              <RotateCcw className="mr-2 h-4 w-4" />
+              <RotateCcw className="h-4 w-4" />
               Khôi phục mặc định
             </Button>
             <Button onClick={handleSave} disabled={updateMutation.isPending}>
-              <Save className="mr-2 h-4 w-4" />
               Lưu thay đổi
             </Button>
           </div>
@@ -127,39 +119,42 @@ export default function TemplateEditorPage() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Info className="h-4 w-4" />
-                Các từ khóa thay thế
-              </CardTitle>
+              <CardTitle>Các từ khóa thay thế</CardTitle>
               <CardDescription>
                 Sử dụng các từ khóa này để tự động điền thông tin
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
-              <div className="grid grid-cols-2 gap-2">
-                <code className="bg-muted px-1 text-xs">
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2">
+                <code className="bg-muted w-fit rounded px-1.5 py-0.5 text-xs">
                   {"{{ngayAmLich}}"}
                 </code>
-                <span>Mùng một, rằm...</span>
-                <code className="bg-muted px-1 text-xs">
+                <span>Mồng 1, Rằm...</span>
+                <code className="bg-muted w-fit rounded px-1.5 py-0.5 text-xs">
                   {"{{thangAmLich}}"}
                 </code>
                 <span>Tháng Giêng, hai...</span>
-                <code className="bg-muted px-1 text-xs">{"{{namAmLich}}"}</code>
+                <code className="bg-muted w-fit rounded px-1.5 py-0.5 text-xs">
+                  {"{{namAmLich}}"}
+                </code>
                 <span>Ất Tỵ, Bính Ngọ...</span>
-                <code className="bg-muted px-1 text-xs">
+                <code className="bg-muted w-fit rounded px-1.5 py-0.5 text-xs">
                   {"{{danhSachTinChu}}"}
                 </code>
                 <span>Tên, tuổi các tín chủ</span>
-                <code className="bg-muted px-1 text-xs">
+                <code className="bg-muted w-fit rounded px-1.5 py-0.5 text-xs">
                   {"{{diaChiNhaTai}}"}
                 </code>
                 <span>Địa chỉ tín chủ chính</span>
-                <code className="bg-muted px-1 text-xs">{"{{hoGiaDinh}}"}</code>
+                <code className="bg-muted w-fit rounded px-1.5 py-0.5 text-xs">
+                  {"{{hoGiaDinh}}"}
+                </code>
                 <span>Họ của gia đình</span>
-                <code className="bg-muted px-1 text-xs">{"{{tenToTien}}"}</code>
+                <code className="bg-muted w-fit rounded px-1.5 py-0.5 text-xs">
+                  {"{{tenToTien}}"}
+                </code>
                 <span>Tên người được giỗ</span>
-                <code className="bg-muted px-1 text-xs">
+                <code className="bg-muted w-fit rounded px-1.5 py-0.5 text-xs">
                   {"{{danhXungToTien}}"}
                 </code>
                 <span>Cụ, Ông, Bà...</span>
@@ -168,6 +163,7 @@ export default function TemplateEditorPage() {
           </Card>
         </div>
       </div>
+      {ConfirmActionDialog}
     </div>
   );
 }

@@ -32,8 +32,8 @@ import {
 } from "@/components/google-sign-in-button";
 
 const loginSchema = z.object({
-  email: z.string().email({ message: "Invalid email address." }),
-  password: z.string().min(1, { message: "Password is required." }),
+  email: z.string().email({ message: "Địa chỉ email không hợp lệ." }),
+  password: z.string().min(1, { message: "Mật khẩu là bắt buộc." }),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -97,8 +97,8 @@ export function LoginDialog({ children }: LoginDialogProps) {
                     <FormControl>
                       <Input
                         type="email"
-                        placeholder="your@email.com"
-                        tabIndex={1}
+                        autoComplete="email"
+                        placeholder="email@example.com"
                         {...field}
                       />
                     </FormControl>
@@ -111,28 +111,23 @@ export function LoginDialog({ children }: LoginDialogProps) {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <div className="flex items-center justify-between">
-                      <FormLabel>Mật khẩu</FormLabel>
-                      <div className="text-right text-[13px]">
-                        <Link
-                          href="/forgot-password"
-                          className="text-muted-foreground hover:underline"
-                          onClick={() => setOpen(false)}
-                          tabIndex={3}
-                        >
-                          Quên mật khẩu?
-                        </Link>
-                      </div>
-                    </div>
+                    <FormLabel>Mật khẩu</FormLabel>
                     <FormControl>
                       <Input
                         type="password"
+                        autoComplete="current-password"
                         placeholder="********"
-                        tabIndex={2}
                         {...field}
                       />
                     </FormControl>
                     <FormMessage />
+                    <Link
+                      href="/forgot-password"
+                      className="text-muted-foreground justify-self-end text-sm hover:underline"
+                      onClick={() => setOpen(false)}
+                    >
+                      Quên mật khẩu?
+                    </Link>
                   </FormItem>
                 )}
               />
@@ -141,7 +136,6 @@ export function LoginDialog({ children }: LoginDialogProps) {
                 type="submit"
                 className="w-full"
                 disabled={isPending}
-                tabIndex={4}
               >
                 Đăng nhập
               </Button>
@@ -153,7 +147,6 @@ export function LoginDialog({ children }: LoginDialogProps) {
               href="/signup"
               className="text-primary hover:underline"
               onClick={() => setOpen(false)}
-              tabIndex={5}
             >
               Đăng ký
             </Link>

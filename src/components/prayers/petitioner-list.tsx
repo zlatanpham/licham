@@ -21,6 +21,7 @@ import {
 import { Edit, Trash2, Plus, User } from "lucide-react";
 import { PetitionerFormDialog } from "./petitioner-form-dialog";
 import { toast } from "sonner";
+import { useConfirmAction } from "@/components/confirm-action-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -34,6 +35,7 @@ export function PetitionerList() {
   const { data: petitioners, isLoading } =
     api.prayers.getPetitioners.useQuery();
   const utils = api.useUtils();
+  const { confirm, ConfirmActionDialog } = useConfirmAction();
 
   const deleteMutation = api.prayers.deletePetitioner.useMutation({
     onSuccess: () => {
@@ -55,21 +57,25 @@ export function PetitionerList() {
     setIsDialogOpen(true);
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm("Bạn có chắc chắn muốn xóa tín chủ này?")) {
-      deleteMutation.mutate({ id });
-    }
+  const handleDelete = async ({ id, name }: Petitioner) => {
+    if (!id) return;
+    const ok = await confirm(
+      `Xóa tín chủ ${name}?`,
+      "Người này sẽ không còn xuất hiện trong các bài sớ.",
+      "Xóa tín chủ",
+    );
+    if (ok) deleteMutation.mutate({ id });
   };
 
   if (isLoading) {
     return (
       <Card>
         <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-1.5">
             <CardTitle>Danh sách tín chủ</CardTitle>
-            <CardDescription>Đang tải danh sách...</CardDescription>
+            <CardDescription>Những người đứng tên trong sớ</CardDescription>
           </div>
-          <Skeleton className="h-9 w-full sm:w-32" />
+          <Skeleton className="h-8 w-full sm:w-32" />
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -88,25 +94,23 @@ export function PetitionerList() {
   return (
     <Card>
       <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-1.5">
           <CardTitle>Danh sách tín chủ</CardTitle>
-          <CardDescription>
-            Cấu hình danh sách người thực hiện nghi lễ
-          </CardDescription>
+          <CardDescription>Những người đứng tên trong sớ</CardDescription>
         </div>
         <Button
           onClick={handleAdd}
           size="sm"
           className="w-full shrink-0 sm:w-auto"
         >
-          <Plus className="mr-2 h-4 w-4" />
+          <Plus className="h-4 w-4" />
           Thêm tín chủ
         </Button>
       </CardHeader>
       <CardContent>
         {petitioners?.length === 0 ? (
           <div className="py-8 text-center">
-            <User className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
+            <User className="text-muted-foreground mx-auto mb-4 size-10" />
             <p className="text-muted-foreground">
               Chưa có tín chủ nào được tạo
             </p>
@@ -121,8 +125,8 @@ export function PetitionerList() {
                   className="bg-muted/30 flex items-center justify-between rounded-lg p-3"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-medium">{p.name}</span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-medium">{p.name}</span>
                       {p.isHead && (
                         <Badge
                           variant="secondary"
@@ -142,15 +146,15 @@ export function PetitionerList() {
                       variant="ghost"
                       size="icon"
                       onClick={() => handleEdit(p)}
+                      aria-label={`Chỉnh sửa ${p.name}`}
                     >
                       <Edit className="h-4 w-4" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
-                      onClick={() => {
-                        if (p.id) handleDelete(p.id);
-                      }}
+                      onClick={() => handleDelete(p)}
+                      aria-label={`Xóa ${p.name}`}
                       className="text-destructive hover:text-destructive"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -167,7 +171,9 @@ export function PetitionerList() {
                   <TableRow>
                     <TableHead>Họ tên</TableHead>
                     <TableHead>Năm sinh</TableHead>
-                    <TableHead className="w-[100px]">Thao tác</TableHead>
+                    <TableHead className="w-[100px]">
+                      <span className="sr-only">Thao tác</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -198,15 +204,15 @@ export function PetitionerList() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleEdit(p)}
+                            aria-label={`Chỉnh sửa ${p.name}`}
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => {
-                              if (p.id) handleDelete(p.id);
-                            }}
+                            onClick={() => handleDelete(p)}
+                            aria-label={`Xóa ${p.name}`}
                             className="text-destructive hover:text-destructive"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -221,6 +227,7 @@ export function PetitionerList() {
           </>
         )}
 
+        {ConfirmActionDialog}
         <PetitionerFormDialog
           open={isDialogOpen}
           onOpenChange={setIsDialogOpen}

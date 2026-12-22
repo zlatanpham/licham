@@ -27,14 +27,12 @@ import { toast } from "sonner";
 
 const formSchema = z
   .object({
-    currentPassword: z.string().min(1, "Current password is required"),
-    newPassword: z
-      .string()
-      .min(8, "New password must be at least 8 characters long"),
-    confirmPassword: z.string().min(1, "Confirm password is required"),
+    currentPassword: z.string().min(1, "Vui lòng nhập mật khẩu hiện tại"),
+    newPassword: z.string().min(8, "Mật khẩu mới phải có ít nhất 8 ký tự"),
+    confirmPassword: z.string().min(1, "Vui lòng xác nhận mật khẩu mới"),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
-    message: "Passwords do not match",
+    message: "Mật khẩu không khớp",
     path: ["confirmPassword"],
   });
 
@@ -58,13 +56,13 @@ export function ResetPasswordDialog({ onSuccess }: ResetPasswordDialogProps) {
 
   const resetPasswordMutation = api.user.resetPassword.useMutation({
     onSuccess: async () => {
-      toast.success("Password reset successfully!");
+      toast.success("Đã đổi mật khẩu");
       setOpen(false);
       form.reset();
       await onSuccess();
     },
     onError: (error) => {
-      toast.error(`Failed to reset password: ${error.message}`);
+      toast.error(`Không thể đổi mật khẩu: ${error.message}`);
     },
   });
 
@@ -76,14 +74,14 @@ export function ResetPasswordDialog({ onSuccess }: ResetPasswordDialogProps) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" className="w-fit">
-          Reset password
+          Đổi mật khẩu
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Reset password</DialogTitle>
+          <DialogTitle>Đổi mật khẩu</DialogTitle>
           <DialogDescription>
-            Enter your current and new password to reset.
+            Nhập mật khẩu hiện tại rồi chọn mật khẩu mới.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -93,11 +91,11 @@ export function ResetPasswordDialog({ onSuccess }: ResetPasswordDialogProps) {
               name="currentPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Current password</FormLabel>
+                  <FormLabel>Mật khẩu hiện tại</FormLabel>
                   <FormControl>
                     <Input
                       type="password"
-                      placeholder="Please enter"
+                      autoComplete="current-password"
                       {...field}
                     />
                   </FormControl>
@@ -110,11 +108,11 @@ export function ResetPasswordDialog({ onSuccess }: ResetPasswordDialogProps) {
               name="newPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>New password</FormLabel>
+                  <FormLabel>Mật khẩu mới</FormLabel>
                   <FormControl>
                     <Input
                       type="password"
-                      placeholder="Please enter"
+                      autoComplete="new-password"
                       {...field}
                     />
                   </FormControl>
@@ -127,11 +125,11 @@ export function ResetPasswordDialog({ onSuccess }: ResetPasswordDialogProps) {
               name="confirmPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Confirm password</FormLabel>
+                  <FormLabel>Xác nhận mật khẩu mới</FormLabel>
                   <FormControl>
                     <Input
                       type="password"
-                      placeholder="Please enter"
+                      autoComplete="new-password"
                       {...field}
                     />
                   </FormControl>
@@ -139,21 +137,19 @@ export function ResetPasswordDialog({ onSuccess }: ResetPasswordDialogProps) {
                 </FormItem>
               )}
             />
-            <div className="flex justify-end space-x-2 pt-4">
+            <div className="flex justify-end gap-2">
               <Button
                 variant="outline"
-                size="lg"
                 onClick={() => setOpen(false)}
                 type="button"
               >
-                Cancel
+                Hủy
               </Button>
               <Button
                 type="submit"
-                size="lg"
                 isLoading={resetPasswordMutation.status === "pending"}
               >
-                Reset
+                Đổi mật khẩu
               </Button>
             </div>
           </form>

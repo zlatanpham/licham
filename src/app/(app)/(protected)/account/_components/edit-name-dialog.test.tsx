@@ -39,26 +39,28 @@ describe("EditNameDialog", () => {
 
   it("renders the trigger button", () => {
     render(<EditNameDialog {...defaultProps} />);
-    expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sửa tên" })).toBeInTheDocument();
   });
 
   it("opens dialog when trigger button is clicked", async () => {
     const user = userEvent.setup();
     render(<EditNameDialog {...defaultProps} />);
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await user.click(screen.getByRole("button", { name: "Sửa tên" }));
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText("Edit Name")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Sửa tên" }),
+    ).toBeInTheDocument();
   });
 
   it("pre-fills the form with current name", async () => {
     const user = userEvent.setup();
     render(<EditNameDialog {...defaultProps} />);
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await user.click(screen.getByRole("button", { name: "Sửa tên" }));
 
-    const nameInput = screen.getByRole("textbox", { name: /name/i });
+    const nameInput = screen.getByRole("textbox", { name: "Tên" });
     expect(nameInput).toHaveValue("John Doe");
   });
 
@@ -66,13 +68,13 @@ describe("EditNameDialog", () => {
     const user = userEvent.setup();
     render(<EditNameDialog {...defaultProps} />);
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await user.click(screen.getByRole("button", { name: "Sửa tên" }));
 
-    const nameInput = screen.getByRole("textbox", { name: /name/i });
+    const nameInput = screen.getByRole("textbox", { name: "Tên" });
     await user.clear(nameInput);
     await user.type(nameInput, "Jane Smith");
 
-    await user.click(screen.getByRole("button", { name: /save/i }));
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
 
     expect(mockMutate).toHaveBeenCalledWith({ name: "Jane Smith" });
   });
@@ -81,17 +83,17 @@ describe("EditNameDialog", () => {
     const user = userEvent.setup();
     render(<EditNameDialog {...defaultProps} />);
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await user.click(screen.getByRole("button", { name: "Sửa tên" }));
 
-    const nameInput = screen.getByRole("textbox", { name: /name/i });
+    const nameInput = screen.getByRole("textbox", { name: "Tên" });
     await user.clear(nameInput);
     await user.type(nameInput, "A");
 
-    await user.click(screen.getByRole("button", { name: /save/i }));
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
 
     await waitFor(() => {
       expect(
-        screen.getByText("Name must be at least 2 characters."),
+        screen.getByText("Tên phải có ít nhất 2 ký tự."),
       ).toBeInTheDocument();
     });
 
@@ -102,10 +104,10 @@ describe("EditNameDialog", () => {
     const user = userEvent.setup();
     render(<EditNameDialog {...defaultProps} />);
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await user.click(screen.getByRole("button", { name: "Sửa tên" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /cancel/i }));
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
 
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -117,9 +119,9 @@ describe("EditNameDialog", () => {
     const user = userEvent.setup();
     render(<EditNameDialog {...defaultProps} />);
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await user.click(screen.getByRole("button", { name: "Sửa tên" }));
 
-    const saveButton = screen.getByRole("button", { name: /save/i });
+    const saveButton = screen.getByRole("button", { name: "Lưu" });
     expect(saveButton).toBeDisabled();
   });
 
@@ -129,13 +131,13 @@ describe("EditNameDialog", () => {
 
     render(<EditNameDialog currentName="John Doe" onSuccess={onSuccessMock} />);
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await user.click(screen.getByRole("button", { name: "Sửa tên" }));
 
-    const nameInput = screen.getByRole("textbox", { name: /name/i });
+    const nameInput = screen.getByRole("textbox", { name: "Tên" });
     await user.clear(nameInput);
     await user.type(nameInput, "Updated Name");
 
-    await user.click(screen.getByRole("button", { name: /save/i }));
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
 
     const { api } = await import("@/trpc/react");
     const mockUseMutation = vi.mocked(api.user.updateName.useMutation);

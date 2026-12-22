@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ShareInviteDialog } from "@/components/sharing/share-invite-dialog";
 import {
@@ -11,17 +12,17 @@ import {
 } from "@/components/sharing/share-invitation-card";
 import { VerifyEmailNotice } from "@/components/verify-email-notice";
 import { api } from "@/trpc/react";
-import { Plus, Send, Inbox, Users } from "lucide-react";
+import { Plus, Send, Inbox } from "lucide-react";
 import { useSession } from "next-auth/react";
 
 export default function SharingPage() {
   const { data: session } = useSession();
   const [showInviteDialog, setShowInviteDialog] = useState(false);
 
-  const { data: sentShares, isLoading: sentLoading } =
+  const { data: sentShares, isPending: sentLoading } =
     api.eventSharing.getMyShares.useQuery({}, { enabled: !!session?.user });
 
-  const { data: receivedShares, isLoading: receivedLoading } =
+  const { data: receivedShares, isPending: receivedLoading } =
     api.eventSharing.getSharedWithMe.useQuery({}, { enabled: !!session?.user });
 
   const pendingReceived = receivedShares?.filter(
@@ -36,85 +37,41 @@ export default function SharingPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold sm:text-3xl">Chia sẻ sự kiện</h1>
-          <p className="text-muted-foreground text-sm sm:text-base">
-            Quản lý việc chia sẻ sự kiện âm lịch với người khác
-          </p>
         </div>
         <Button
           onClick={() => setShowInviteDialog(true)}
           className="w-full sm:w-auto"
         >
-          <Plus className="mr-2 h-4 w-4" />
+          <Plus className="h-4 w-4" />
           Mời chia sẻ
         </Button>
       </div>
 
       <VerifyEmailNotice />
 
-      <Tabs defaultValue="received" className="space-y-6">
+      <Tabs defaultValue="received" className="gap-6">
         <TabsList className="w-full sm:w-fit">
-          <TabsTrigger
-            value="received"
-            className="flex items-center gap-1 sm:gap-2"
-          >
-            <Inbox className="h-4 w-4" />
-            <span className="text-xs sm:text-sm">Nhận được</span>
+          <TabsTrigger value="received" className="sm:px-3">
+            Nhận được
             {pendingReceived && pendingReceived.length > 0 && (
-              <span className="ml-1 rounded-full bg-red-500 px-1.5 py-0.5 text-xs text-white">
+              <span className="ml-1 rounded-full bg-red-100 px-1.5 text-xs text-red-700">
                 {pendingReceived.length}
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger
-            value="sent"
-            className="flex items-center gap-1 sm:gap-2"
-          >
-            <Send className="h-4 w-4" />
-            <span className="text-xs sm:text-sm">Đã gửi</span>
+          <TabsTrigger value="sent" className="sm:px-3">
+            Đã gửi
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="received" className="space-y-6">
-          {/* Statistics */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-4">
-            <Card>
-              <CardContent className="p-3 sm:p-4">
-                <div className="flex flex-col items-center gap-1 text-center">
-                  <Users className="text-muted-foreground h-4 w-4 sm:h-5 sm:w-5" />
-                  <p className="text-muted-foreground text-xs leading-tight">
-                    Đang theo dõi
-                  </p>
-                  <p className="text-lg font-bold sm:text-2xl">
-                    {acceptedReceived?.length ?? 0}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-3 sm:p-4">
-                <div className="flex flex-col items-center gap-1 text-center">
-                  <Inbox className="text-muted-foreground h-4 w-4 sm:h-5 sm:w-5" />
-                  <p className="text-muted-foreground text-xs leading-tight">
-                    Lời mời chờ xử lý
-                  </p>
-                  <p className="text-lg font-bold sm:text-2xl">
-                    {pendingReceived?.length ?? 0}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
           {/* Pending invitations */}
           {pendingReceived && pendingReceived.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Inbox className="h-4 w-4" />
-                  Lời mời chờ xử lý
-                </CardTitle>
+            <Card className="gap-3">
+              <CardHeader>
+                <CardTitle>Lời mời chờ xử lý</CardTitle>
               </CardHeader>
-              <CardContent className="divide-y px-4 pb-2">
+              <CardContent className="divide-y">
                 {pendingReceived.map((share) => (
                   <ReceivedShareCard key={share.id} share={share} />
                 ))}
@@ -124,14 +81,11 @@ export default function SharingPage() {
 
           {/* Accepted shares */}
           {acceptedReceived && acceptedReceived.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Users className="h-4 w-4" />
-                  Đang theo dõi
-                </CardTitle>
+            <Card className="gap-3">
+              <CardHeader>
+                <CardTitle>Đang theo dõi</CardTitle>
               </CardHeader>
-              <CardContent className="divide-y px-4 pb-2">
+              <CardContent className="divide-y">
                 {acceptedReceived.map((share) => (
                   <ReceivedShareCard key={share.id} share={share} />
                 ))}
@@ -142,15 +96,15 @@ export default function SharingPage() {
           {/* Empty state */}
           {receivedLoading ? (
             <Card>
-              <CardContent className="py-12 text-center">
-                <div className="text-muted-foreground">Đang tải...</div>
+              <CardContent>
+                <Skeleton className="h-10 w-full" />
               </CardContent>
             </Card>
           ) : (
             receivedShares?.length === 0 && (
               <Card>
-                <CardContent className="py-12 text-center">
-                  <Inbox className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
+                <CardContent className="py-8 text-center">
+                  <Inbox className="text-muted-foreground mx-auto mb-4 size-10" />
                   <h3 className="mb-2 text-lg font-semibold">
                     Chưa có lời mời nào
                   </h3>
@@ -165,28 +119,18 @@ export default function SharingPage() {
         </TabsContent>
 
         <TabsContent value="sent" className="space-y-6">
-          <div className="flex justify-end">
-            <Button onClick={() => setShowInviteDialog(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Mời chia sẻ mới
-            </Button>
-          </div>
-
           {sentLoading ? (
             <Card>
-              <CardContent className="py-12 text-center">
-                <div className="text-muted-foreground">Đang tải...</div>
+              <CardContent>
+                <Skeleton className="h-10 w-full" />
               </CardContent>
             </Card>
           ) : sentShares && sentShares.length > 0 ? (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Send className="h-4 w-4" />
-                  Lời mời đã gửi ({sentShares.length})
-                </CardTitle>
+            <Card className="gap-3">
+              <CardHeader>
+                <CardTitle>Lời mời đã gửi ({sentShares.length})</CardTitle>
               </CardHeader>
-              <CardContent className="divide-y px-4 pb-2">
+              <CardContent className="divide-y">
                 {sentShares.map((share) => (
                   <SentShareCard key={share.id} share={share} />
                 ))}
@@ -194,8 +138,8 @@ export default function SharingPage() {
             </Card>
           ) : (
             <Card>
-              <CardContent className="py-12 text-center">
-                <Send className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
+              <CardContent className="py-8 text-center">
+                <Send className="text-muted-foreground mx-auto mb-4 size-10" />
                 <h3 className="mb-2 text-lg font-semibold">
                   Chưa gửi lời mời nào
                 </h3>
@@ -203,7 +147,7 @@ export default function SharingPage() {
                   Chia sẻ sự kiện của bạn với người thân và bạn bè.
                 </p>
                 <Button onClick={() => setShowInviteDialog(true)}>
-                  <Plus className="mr-2 h-4 w-4" />
+                  <Plus className="h-4 w-4" />
                   Mời chia sẻ
                 </Button>
               </CardContent>

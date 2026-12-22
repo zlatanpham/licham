@@ -1,101 +1,60 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { ChevronDown } from "lucide-react";
+import { EventCard, sortByDisplayDate } from "@/components/lunar/event-card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { SharedEventCard } from "./shared-event-card";
-import { ChevronDown, ChevronUp, Calendar } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { getInitials } from "@/lib/vietnamese-localization";
+import type { RouterOutputs } from "@/trpc/react";
 
-interface SharedEvent {
-  id: string;
-  title: string;
-  description?: string | null;
-  lunarMonth: number;
-  lunarDay: number;
-  isRecurring: boolean;
-  eventType?: string;
-  ancestorName?: string | null;
-  ancestorPrecall?: string | null;
-  gregorianDate?: Date | null;
-  lunarDateFormatted?: string;
-  sharedBy?: {
-    id: string;
-    name: string | null;
-    email: string | null;
-    image: string | null;
-  };
-}
+type SharedEvent = RouterOutputs["eventSharing"]["getSharedEvents"][number];
 
 interface SharerGroupProps {
-  sharer: {
-    id: string;
-    name: string | null;
-    email: string | null;
-    image: string | null;
-  };
+  sharer: SharedEvent["sharedBy"];
   events: SharedEvent[];
-  defaultExpanded?: boolean;
 }
 
-export function SharerGroup({
-  sharer,
-  events,
-  defaultExpanded = true,
-}: SharerGroupProps) {
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-
-  const sharerName = sharer.name || sharer.email || "Ai đó";
-  const initials =
-    sharerName
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2) || "?";
+export function SharerGroup({ sharer, events }: SharerGroupProps) {
+  const [isExpanded, setIsExpanded] = useState(true);
+  const name = sharer.name ?? sharer.email ?? "Ai đó";
 
   return (
-    <Card>
-      <CardHeader
-        className="cursor-pointer"
+    <section className="space-y-3">
+      <button
+        type="button"
+        aria-expanded={isExpanded}
         onClick={() => setIsExpanded(!isExpanded)}
+        className="hover:bg-muted/50 focus-visible:ring-ring/50 flex w-full cursor-pointer items-center gap-3 rounded-lg p-2 text-left outline-none focus-visible:ring-[3px]"
       >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Avatar>
-              <AvatarImage src={sharer.image || undefined} />
-              <AvatarFallback>{initials}</AvatarFallback>
-            </Avatar>
-            <div>
-              <CardTitle className="text-lg">{sharerName}</CardTitle>
-              <p className="text-muted-foreground text-sm">
-                {events.length} sự kiện được chia sẻ
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary">
-              <Calendar className="mr-1 h-3 w-3" />
-              {events.length}
-            </Badge>
-            <Button variant="ghost" size="icon">
-              {isExpanded ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-            </Button>
-          </div>
-        </div>
-      </CardHeader>
-      {isExpanded && (
-        <CardContent className="space-y-3 pt-0">
-          {events.map((event) => (
-            <SharedEventCard key={event.id} event={event} compact />
-          ))}
-        </CardContent>
-      )}
-    </Card>
+        <Avatar>
+          <AvatarImage src={sharer.image ?? undefined} alt="" />
+          <AvatarFallback className="text-xs">
+            {getInitials(name)}
+          </AvatarFallback>
+        </Avatar>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{name}</span>
+          <span className="text-muted-foreground block text-sm">
+            {events.length} sự kiện
+          </span>
+        </span>
+        <ChevronDown
+          className={cn(
+            "size-4 shrink-0 transition-transform",
+            isExpanded && "rotate-180",
+          )}
+        />
+      </button>
+      {isExpanded &&
+        sortByDisplayDate(events).map((event) => (
+          <EventCard
+            key={event.id}
+            event={event}
+            sharedBy={sharer}
+            showSharer={false}
+          />
+        ))}
+    </section>
   );
 }

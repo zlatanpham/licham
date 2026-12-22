@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -54,37 +54,24 @@ export function CreateEventDialog({
   );
   const [ancestorName, setAncestorName] = useState("");
   const [ancestorPrecall, setAncestorPrecall] = useState("");
-  const isMountedRef = useRef(true);
 
   const createEventMutation = api.lunarEvents.create.useMutation({
     onSuccess: () => {
-      if (isMountedRef.current) {
-        toast.success("Sự kiện đã được tạo thành công!");
-        resetForm();
-        onOpenChange(false);
-        onEventCreated?.();
-      }
+      toast.success("Sự kiện đã được tạo thành công!");
+      resetForm();
+      onOpenChange(false);
+      onEventCreated?.();
     },
     onError: (error) => {
-      if (isMountedRef.current) {
-        toast.error("Có lỗi xảy ra khi tạo sự kiện: " + error.message);
-      }
+      toast.error("Có lỗi xảy ra khi tạo sự kiện: " + error.message);
     },
   });
 
   const utils = api.useUtils();
 
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
   // Prefill lunar date when dialog opens with initial values
   useEffect(() => {
     if (open) {
-      isMountedRef.current = true;
       if (initialLunarDate) {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setLunarDate({
@@ -98,17 +85,15 @@ export function CreateEventDialog({
   }, [open, initialLunarDate]);
 
   const resetForm = () => {
-    if (isMountedRef.current) {
-      setTitle("");
-      setDescription("");
-      setLunarDate(EMPTY_LUNAR_DATE);
-      setReminderDays("3");
-      setRemindOnDay(true);
-      setIsRecurring(false);
-      setEventType("general");
-      setAncestorName("");
-      setAncestorPrecall("");
-    }
+    setTitle("");
+    setDescription("");
+    setLunarDate(EMPTY_LUNAR_DATE);
+    setReminderDays("3");
+    setRemindOnDay(true);
+    setIsRecurring(false);
+    setEventType("general");
+    setAncestorName("");
+    setAncestorPrecall("");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -140,8 +125,6 @@ export function CreateEventDialog({
       return;
     }
 
-    if (!isMountedRef.current) return;
-
     setIsLoading(true);
     try {
       await createEventMutation.mutateAsync({
@@ -159,17 +142,12 @@ export function CreateEventDialog({
       });
 
       // Refetch events to update the list and calendar
-      if (isMountedRef.current) {
-        await Promise.all([
-          utils.lunarEvents.getAll.invalidate(),
-          utils.lunarEvents.getUpcoming.invalidate(),
-          utils.lunarCalendar.getVietnameseCalendarMonth.invalidate(),
-        ]);
-      }
+      await Promise.all([
+        utils.lunarEvents.invalidate(),
+        utils.lunarCalendar.getVietnameseCalendarMonth.invalidate(),
+      ]);
     } finally {
-      if (isMountedRef.current) {
-        setIsLoading(false);
-      }
+      setIsLoading(false);
     }
   };
 

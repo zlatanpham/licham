@@ -286,12 +286,19 @@ const AUSPICIOUS_HOURS = [
   "010010110011",
 ];
 
-/** The day's six auspicious hours (giờ hoàng đạo), e.g. "Tý (23h-1h)". */
-export function auspiciousHoursOf(jd: number): string[] {
+export interface AuspiciousHour {
+  /** Name of the two-hour period, e.g. "Tý". */
+  chi: string;
+  /** Clock time it covers, e.g. "23h–1h". */
+  range: string;
+}
+
+/** The day's six auspicious hours (giờ hoàng đạo), in clock order from Tý. */
+export function auspiciousHoursOf(jd: number): AuspiciousHour[] {
   const pattern = AUSPICIOUS_HOURS[((jd + 1) % 12) % 6]!;
   return CHI.flatMap((chi, i) =>
     pattern[i] === "1"
-      ? [`${chi} (${(i * 2 + 23) % 24}h-${(i * 2 + 1) % 24}h)`]
+      ? [{ chi, range: `${(i * 2 + 23) % 24}h–${(i * 2 + 1) % 24}h` }]
       : [],
   );
 }

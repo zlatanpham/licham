@@ -45,7 +45,7 @@ export const userRouter = createTRPCRouter({
       });
 
       if (existingUser) {
-        throw new Error("User with this email already exists.");
+        throw new Error("Email này đã có tài khoản. Hãy đăng nhập.");
       }
 
       const hashedPassword = await bcrypt.hash(password, 10); // Hash with salt rounds = 10
@@ -203,7 +203,7 @@ export const userRouter = createTRPCRouter({
       });
 
       if (!user?.password) {
-        throw new Error("User not found or password not set.");
+        throw new Error("Tài khoản này chưa có mật khẩu.");
       }
 
       const isPasswordValid = await bcrypt.compare(
@@ -212,7 +212,7 @@ export const userRouter = createTRPCRouter({
       );
 
       if (!isPasswordValid) {
-        throw new Error("Invalid current password.");
+        throw new Error("Mật khẩu hiện tại không đúng.");
       }
 
       const hashedPassword = await bcrypt.hash(newPassword, 10);
@@ -269,7 +269,7 @@ export const userRouter = createTRPCRouter({
       const { token, newPassword, confirmPassword } = input;
 
       if (newPassword !== confirmPassword) {
-        throw new Error("Passwords do not match.");
+        throw new Error("Mật khẩu không khớp.");
       }
 
       const user = await ctx.db.user.findFirst({
@@ -282,7 +282,9 @@ export const userRouter = createTRPCRouter({
       });
 
       if (!user) {
-        throw new Error("Invalid or expired password reset token.");
+        throw new Error(
+          "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
+        );
       }
 
       const hashedPassword = await bcrypt.hash(newPassword, 10);

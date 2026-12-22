@@ -112,8 +112,10 @@ describe("LoginDialog", () => {
     await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Invalid email address.")).toBeInTheDocument();
-      expect(screen.getByText("Password is required.")).toBeInTheDocument();
+      expect(
+        screen.getByText("Địa chỉ email không hợp lệ."),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Mật khẩu là bắt buộc.")).toBeInTheDocument();
     });
   });
 

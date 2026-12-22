@@ -37,23 +37,18 @@ export function HeaderDropdown() {
   };
 
   if (status === "loading") {
-    return <Skeleton className="h-8 w-8 rounded-full" />;
+    return <Skeleton className="size-9 rounded-full" />;
   }
 
   if (!session) {
     return (
       <div className="flex items-center gap-2">
         <LoginDialog>
-          <button className="hover:text-primary text-sm transition-colors">
-            Đăng nhập
-          </button>
+          <Button variant="ghost">Đăng nhập</Button>
         </LoginDialog>
-        <Link
-          href="/signup"
-          className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-3 py-1 text-sm transition-colors"
-        >
-          Đăng ký
-        </Link>
+        <Button asChild>
+          <Link href="/signup">Đăng ký</Link>
+        </Button>
       </div>
     );
   }
@@ -61,12 +56,14 @@ export function HeaderDropdown() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-          <Avatar className="h-8 w-8">
-            <AvatarImage
-              src={user?.image ?? undefined}
-              alt={user?.name ?? "User"}
-            />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="rounded-full"
+          aria-label="Mở menu tài khoản"
+        >
+          <Avatar className="size-9">
+            <AvatarImage src={user?.image ?? undefined} alt="" />
             <AvatarFallback>
               {user?.name?.charAt(0) ?? user?.email?.charAt(0) ?? "U"}
             </AvatarFallback>
@@ -86,28 +83,28 @@ export function HeaderDropdown() {
 
         <DropdownMenuItem asChild>
           <Link href="/events" className="flex items-center">
-            <CalendarPlus className="mr-2 h-4 w-4" />
+            <CalendarPlus className="size-4" />
             <span>Sự kiện của tôi</span>
           </Link>
         </DropdownMenuItem>
 
         <DropdownMenuItem asChild>
           <Link href="/sharing" className="flex items-center">
-            <Share2 className="mr-2 h-4 w-4" />
+            <Share2 className="size-4" />
             <span>Chia sẻ sự kiện</span>
           </Link>
         </DropdownMenuItem>
 
         <DropdownMenuItem asChild>
           <Link href="/prayers" className="flex items-center">
-            <ScrollText className="mr-2 h-4 w-4" />
+            <ScrollText className="size-4" />
             <span>Cài đặt Sớ khấn</span>
           </Link>
         </DropdownMenuItem>
 
         <DropdownMenuItem asChild>
           <Link href="/account" className="flex items-center">
-            <User className="mr-2 h-4 w-4" />
+            <User className="size-4" />
             <span>Tài khoản</span>
           </Link>
         </DropdownMenuItem>
@@ -121,7 +118,7 @@ export function HeaderDropdown() {
             rel="noopener noreferrer"
             className="flex items-center"
           >
-            <Send className="mr-2 h-4 w-4" />
+            <Send className="size-4" />
             <span>Góp ý phản hồi</span>
           </a>
         </DropdownMenuItem>
@@ -129,7 +126,7 @@ export function HeaderDropdown() {
         <DropdownMenuSeparator />
 
         <DropdownMenuItem onClick={handleSignOut}>
-          <LogOut className="mr-2 h-4 w-4" />
+          <LogOut className="size-4" />
           <span>Đăng xuất</span>
         </DropdownMenuItem>
       </DropdownMenuContent>

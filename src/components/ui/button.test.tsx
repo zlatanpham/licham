@@ -30,7 +30,7 @@ describe("Button", () => {
   it("applies size classes correctly", () => {
     render(<Button size="lg">Large Button</Button>);
     const button = screen.getByRole("button", { name: /large button/i });
-    expect(button).toHaveClass("h-8");
+    expect(button).toHaveClass("h-10");
   });
 
   it("shows loading state correctly", () => {

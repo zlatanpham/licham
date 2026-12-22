@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { EditNameDialog } from "./_components/edit-name-dialog";
 import { ResetPasswordDialog } from "./_components/reset-password-dialog";
 import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { NotificationSettings } from "@/components/notifications/notification-settings";
+import { getInitials } from "@/lib/vietnamese-localization";
 import { api } from "@/trpc/react";
 import { VerifyEmailNotice } from "@/components/verify-email-notice";
 import AccountPageSkeleton from "./_components/page-skeleton";
@@ -29,125 +29,86 @@ export default function AccountPage() {
     return null; // Or a loading spinner/message
   }
 
-  const userInitials = user?.name
-    ? user.name
-        .split(" ")
-        .slice(0, 2)
-        .filter(Boolean) // Get first two words
-        .map((n: string) => n[0])
-        .join("")
-        .toUpperCase()
-    : user?.email
-      ? user.email[0]?.toUpperCase()
-      : "U"; // Default to 'U' for unknown
-
   return (
-    <div className="mx-auto w-full max-w-lg space-y-6 py-8">
+    <div className="mx-auto w-full max-w-lg space-y-6 py-6">
       <h1 className="text-2xl font-bold sm:text-3xl">Tài khoản</h1>
 
       {isLoading ? (
         <AccountPageSkeleton />
       ) : (
         <>
-          <Card className="w-full max-w-2xl p-0">
-            <CardContent className="flex items-center space-x-4 p-4">
-              <Avatar className="h-14 w-14">
-                <AvatarFallback className="bg-primary text-xl text-white">
-                  {userInitials}
+          <Card className="py-4">
+            <CardContent className="flex flex-wrap items-center gap-4 px-4">
+              <Avatar className="size-14">
+                <AvatarFallback className="bg-primary text-primary-foreground text-xl">
+                  {getInitials(user?.name ?? user?.email ?? "")}
                 </AvatarFallback>
               </Avatar>
-              <div>
-                <p className="text-lg font-medium">{user?.name ?? ""}</p>
-                <p className="text-muted-foreground text-sm">{user?.email}</p>
+              <div className="min-w-0 flex-1 basis-32">
+                <p className="text-lg font-medium">{user?.name}</p>
+                <p className="text-muted-foreground text-sm break-words">
+                  {user?.email}
+                </p>
               </div>
+              <EditNameDialog
+                currentName={user?.name ?? ""}
+                onSuccess={async () => {
+                  await refetch();
+                }}
+              />
             </CardContent>
           </Card>
 
           <VerifyEmailNotice />
 
-          <div className="grid gap-6">
-            <div className="grid gap-2">
-              <Label htmlFor="name">Name</Label>
-              <div className="flex items-center space-x-2">
-                <Input
-                  id="name"
-                  value={user?.name ?? ""}
-                  readOnly
-                  className="flex-1"
-                />
-                <EditNameDialog
-                  currentName={user?.name ?? ""}
-                  onSuccess={async () => {
-                    await refetch();
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                defaultValue={user?.email ?? ""}
-                readOnly
-                className="flex-1"
-              />
-            </div>
-
-            <Separator />
-
-            <div className="grid gap-2">
-              <Label>Google</Label>
-              {user?.isGoogleLinked ? (
-                <p className="text-muted-foreground text-sm">
-                  Đã liên kết. Bạn có thể đăng nhập bằng Google.
-                </p>
-              ) : (
-                <>
+          <Card>
+            <CardHeader>
+              <CardTitle>Đăng nhập</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <section className="space-y-3">
+                <div className="space-y-1">
+                  <h2 className="text-sm font-medium">Google</h2>
                   <p className="text-muted-foreground text-sm">
-                    Liên kết Google để đăng nhập không cần mật khẩu.
+                    {user?.isGoogleLinked
+                      ? "Đã liên kết. Bạn có thể đăng nhập bằng Google."
+                      : "Liên kết Google để đăng nhập không cần mật khẩu."}
                   </p>
+                </div>
+                {!user?.isGoogleLinked && (
                   <GoogleSignInButton callbackUrl="/account">
                     Liên kết Google
                   </GoogleSignInButton>
-                </>
-              )}
-            </div>
+                )}
+              </section>
 
-            <Separator />
+              <Separator />
 
-            <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
-              {user?.hasPassword ? (
-                <>
+              <section className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <h2 className="text-sm font-medium">Mật khẩu</h2>
                   <p className="text-muted-foreground text-sm">
-                    You can set a permanent password if you {"don't"} want to
-                    use temporary login codes
+                    {user?.hasPassword
+                      ? "Dùng để đăng nhập bằng email."
+                      : "Tài khoản này chưa có mật khẩu."}
                   </p>
+                </div>
+                {user?.hasPassword ? (
                   <ResetPasswordDialog
                     onSuccess={async () => {
                       await refetch();
                     }}
                   />
-                </>
-              ) : (
-                <p className="text-muted-foreground text-sm">
-                  Tài khoản này chưa có mật khẩu.{" "}
-                  <Link
-                    href="/forgot-password"
-                    className="text-primary hover:underline"
-                  >
-                    Đặt mật khẩu qua email
-                  </Link>
-                </p>
-              )}
-            </div>
+                ) : (
+                  <Button variant="outline" asChild>
+                    <Link href="/forgot-password">Đặt mật khẩu qua email</Link>
+                  </Button>
+                )}
+              </section>
+            </CardContent>
+          </Card>
 
-            <Separator />
-
-            {/* Notification Settings */}
-            <NotificationSettings />
-          </div>
+          <NotificationSettings />
         </>
       )}
     </div>

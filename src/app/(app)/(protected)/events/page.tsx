@@ -1,47 +1,29 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { EventCard } from "@/components/lunar/event-card";
+import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { Calendar, Download, Plus, Search, Share2, Users } from "lucide-react";
 import { CalendarGrid } from "@/components/lunar/calendar-grid";
 import { CreateEventDialog } from "@/components/lunar/create-event-dialog";
-import { EditEventDialog } from "@/components/lunar/edit-event-dialog";
 import { DeleteEventDialog } from "@/components/lunar/delete-event-dialog";
-import { ExportCalendarDialog } from "@/components/lunar/export-calendar-dialog";
-import { api } from "@/trpc/react";
+import { EditEventDialog } from "@/components/lunar/edit-event-dialog";
 import {
-  Plus,
-  Search,
-  Calendar,
-  Moon,
-  Download,
-  Users,
-  Share2,
-} from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useSession } from "next-auth/react";
+  EventCard,
+  EventCardSkeleton,
+  sortByDisplayDate,
+} from "@/components/lunar/event-card";
+import { ExportCalendarDialog } from "@/components/lunar/export-calendar-dialog";
 import { ShareInviteDialog } from "@/components/sharing/share-invite-dialog";
-import { SharedEventCard } from "@/components/sharing/shared-event-card";
-import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getEventTitle, toSearchKey } from "@/lib/vietnamese-localization";
+import { api, type RouterOutputs } from "@/trpc/react";
 
-type LunarEvent = {
-  id: string;
-  title: string;
-  description?: string | null;
-  lunarYear: number;
-  lunarMonth: number;
-  lunarDay: number;
-  isLeapMonth: boolean;
-  isRecurring: boolean;
-  reminderDays: number;
-  remindOnDay: boolean;
-  gregorianDate?: Date | null;
-  lunarDateFormatted?: string;
-};
+type LunarEvent = RouterOutputs["lunarEvents"]["getAll"][number];
 
 const VALID_TABS = ["lunar", "shared", "calendar"] as const;
 type TabValue = (typeof VALID_TABS)[number];
@@ -83,352 +65,176 @@ export default function EventsPage() {
   const [showShareDialog, setShowShareDialog] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<LunarEvent | null>(null);
 
-  const { data: events, isLoading: eventsLoading } =
+  // isPending also covers the time before the session is known; otherwise the
+  // page would claim there are no events while it is still loading.
+  const { data: events, isPending: eventsLoading } =
     api.lunarEvents.getAll.useQuery(
       { includeInactive: false },
-      {
-        enabled: !!session?.user,
-      },
+      { enabled: !!session?.user },
     );
-
-  const { data: upcomingEvents, isLoading: upcomingLoading } =
-    api.lunarEvents.getUpcoming.useQuery(
-      { days: 60 },
-      {
-        enabled: !!session?.user,
-      },
-    );
-
-  const { data: sharedEvents, isLoading: sharedLoading } =
+  const { data: sharedEvents, isPending: sharedLoading } =
     api.eventSharing.getSharedEvents.useQuery({}, { enabled: !!session?.user });
 
-  const sharedEventCount = sharedEvents?.length ?? 0;
-
-  const filteredEvents =
-    events?.filter((event: LunarEvent) => {
-      const titleMatch = event.title
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase());
-      const descriptionMatch =
-        event.description?.toLowerCase().includes(searchTerm.toLowerCase()) ??
-        false;
-      return titleMatch || descriptionMatch;
-    }) ?? [];
-
-  const handleEventAction = useCallback(
-    async (action: "edit" | "delete", eventOrId: string | LunarEvent) => {
-      if (action === "delete") {
-        // Find the event by ID for delete action
-        const event =
-          typeof eventOrId === "string"
-            ? events?.find((e: LunarEvent) => e.id === eventOrId)
-            : eventOrId;
-        if (event) {
-          setSelectedEvent(event);
-          setShowDeleteDialog(true);
-        }
-      } else if (action === "edit") {
-        // Use the event object directly for edit action
-        setSelectedEvent(eventOrId as LunarEvent);
-        setShowEditDialog(true);
-      }
-    },
-    [events],
+  const sortedEvents = useMemo(() => sortByDisplayDate(events ?? []), [events]);
+  const sortedSharedEvents = useMemo(
+    () => sortByDisplayDate(sharedEvents ?? []),
+    [sharedEvents],
   );
 
-  const handleCloseCreateDialog = useCallback((open: boolean) => {
-    setShowCreateDialog(open);
-    if (!open) {
-      // Clean up any pending state
-    }
-  }, []);
-
-  const handleCloseEditDialog = useCallback((open: boolean) => {
-    setShowEditDialog(open);
-    if (!open) {
-      setSelectedEvent(null);
-    }
-  }, []);
-
-  const handleCloseDeleteDialog = useCallback((open: boolean) => {
-    setShowDeleteDialog(open);
-    if (!open) {
-      setSelectedEvent(null);
-    }
-  }, []);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      setSelectedEvent(null);
-      setShowCreateDialog(false);
-      setShowEditDialog(false);
-      setShowDeleteDialog(false);
-      setShowExportDialog(false);
-      setShowShareDialog(false);
-    };
-  }, []);
+  const searchKey = toSearchKey(searchTerm.trim());
+  const filteredEvents = sortedEvents.filter((event) =>
+    toSearchKey(
+      `${getEventTitle(event)} ${event.title} ${event.description ?? ""}`,
+    ).includes(searchKey),
+  );
 
   return (
     <div className="space-y-6 py-6">
-      <div>
-        <h1 className="text-2xl font-bold sm:text-3xl">
-          Quản lý sự kiện âm lịch
-        </h1>
-        <p className="text-muted-foreground text-sm sm:text-base">
-          Quản lý các sự kiện âm lịch và nhắc nhở truyền thống
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-bold sm:text-3xl">Sự kiện âm lịch</h1>
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Button
+            onClick={() => setShowCreateDialog(true)}
+            className="order-first col-span-2 sm:order-last"
+          >
+            <Plus />
+            Tạo sự kiện
+          </Button>
+          <Button variant="outline" onClick={() => setShowShareDialog(true)}>
+            <Share2 />
+            Chia sẻ
+          </Button>
+          <Button variant="outline" onClick={() => setShowExportDialog(true)}>
+            <Download />
+            Xuất lịch
+          </Button>
+        </div>
       </div>
 
       <Tabs
         value={currentTab}
         onValueChange={handleTabChange}
-        className="space-y-6"
+        className="gap-6"
       >
         <TabsList className="w-full sm:w-fit">
-          <TabsTrigger
-            value="lunar"
-            className="flex items-center gap-1 sm:gap-2"
-          >
-            <Moon className="hidden h-4 w-4 sm:block" />
-            <span className="text-xs sm:text-sm">Sự kiện âm lịch</span>
+          <TabsTrigger value="lunar" className="sm:px-3">
+            Của tôi
           </TabsTrigger>
-          <TabsTrigger
-            value="shared"
-            className="flex items-center gap-1 sm:gap-2"
-          >
-            <Users className="hidden h-4 w-4 sm:block" />
-            <span className="text-xs sm:text-sm">Được chia sẻ</span>
-            {sharedEventCount > 0 && (
-              <span className="ml-1 rounded-full bg-purple-500 px-1.5 py-0.5 text-xs text-white">
-                {sharedEventCount}
+          <TabsTrigger value="shared" className="sm:px-3">
+            Được chia sẻ
+            {sortedSharedEvents.length > 0 && (
+              <span className="rounded-full bg-purple-100 px-1.5 text-xs text-purple-700">
+                {sortedSharedEvents.length}
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger
-            value="calendar"
-            className="flex items-center gap-1 sm:gap-2"
-          >
-            <Calendar className="hidden h-4 w-4 sm:block" />
-            <span className="text-xs sm:text-sm">Xem lịch</span>
+          <TabsTrigger value="calendar" className="sm:px-3">
+            Xem lịch
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="lunar" className="space-y-6">
-          {/* Statistics cards for lunar events */}
-          <div className="grid grid-cols-3 gap-2">
-            <Card>
-              <CardContent className="p-3">
-                <div className="flex flex-col items-center gap-1 text-center">
-                  <Calendar className="text-muted-foreground h-4 w-4" />
-                  <p className="text-muted-foreground text-xs leading-tight">
-                    Tổng số sự kiện âm lịch
-                  </p>
-                  <p className="text-lg font-bold">{events?.length ?? 0}</p>
+        <TabsContent value="lunar" className="space-y-4">
+          {eventsLoading ? (
+            <EventListSkeleton />
+          ) : events?.length ? (
+            <>
+              <div className="flex items-center gap-3">
+                <div className="relative max-w-md flex-1">
+                  <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                  <Input
+                    type="search"
+                    aria-label="Tìm kiếm sự kiện"
+                    placeholder="Tìm kiếm sự kiện..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-9"
+                  />
                 </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-3">
-                <div className="flex flex-col items-center gap-1 text-center">
-                  <Plus className="text-muted-foreground h-4 w-4" />
-                  <p className="text-muted-foreground text-xs leading-tight">
-                    Sự kiện lặp lại hàng năm
-                  </p>
-                  <p className="text-lg font-bold">
-                    {events?.filter((e: LunarEvent) => e.isRecurring).length ??
-                      0}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-3">
-                <div className="flex flex-col items-center gap-1 text-center">
-                  <Badge className="text-muted-foreground h-4 w-4" />
-                  <p className="text-muted-foreground text-xs leading-tight">
-                    Sự kiện sắp tới
-                  </p>
-                  <p className="text-lg font-bold">
-                    {upcomingEvents?.length ?? 0}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <Button onClick={() => setShowCreateDialog(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Tạo sự kiện âm lịch
-            </Button>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setShowShareDialog(true)}
-                className="gap-2"
-              >
-                <Share2 className="h-4 w-4" />
-                Chia sẻ
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => setShowExportDialog(true)}
-                className="gap-2"
-              >
-                <Download className="h-4 w-4" />
-                Xuất lịch
-              </Button>
-            </div>
-          </div>
-
-          {/* Search and filters */}
-          <div className="flex items-center gap-4">
-            <div className="relative max-w-md flex-1">
-              <Search className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
-              <Input
-                placeholder="Tìm kiếm sự kiện âm lịch..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-            <Badge variant="outline">{filteredEvents.length} sự kiện</Badge>
-          </div>
-
-          {/* Upcoming events section */}
-          {upcomingEvents && upcomingEvents.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Calendar className="h-5 w-5" />
-                  Sự kiện sắp tới
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {upcomingLoading ? (
-                  <div className="space-y-2">
-                    {Array.from({ length: 3 }, (_, i) => (
-                      <div
-                        key={i}
-                        className="bg-muted h-16 animate-pulse rounded"
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  upcomingEvents
-                    .slice(0, 5)
-                    .map((event, index) => (
-                      <EventCard
-                        key={`upcoming-${event.id}-${index}`}
-                        event={event}
-                        onEdit={(event: LunarEvent) =>
-                          handleEventAction("edit", event)
-                        }
-                        onDelete={(eventId: string) =>
-                          handleEventAction("delete", eventId)
-                        }
-                        compact={true}
-                      />
-                    ))
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* All events list */}
-          <div className="space-y-4">
-            {eventsLoading ? (
-              Array.from({ length: 5 }, (_, i) => (
-                <div
-                  key={i}
-                  className="bg-muted h-32 animate-pulse rounded-lg"
-                />
-              ))
-            ) : filteredEvents.length > 0 ? (
-              filteredEvents.map((event) => (
+                <p
+                  className="text-muted-foreground shrink-0 text-sm"
+                  role="status"
+                >
+                  {filteredEvents.length} sự kiện
+                </p>
+              </div>
+              {filteredEvents.map((event) => (
                 <EventCard
                   key={event.id}
                   event={event}
-                  onEdit={(event: LunarEvent) =>
-                    handleEventAction("edit", event)
-                  }
-                  onDelete={(eventId: string) =>
-                    handleEventAction("delete", eventId)
-                  }
-                  compact={true}
+                  onEdit={() => {
+                    setSelectedEvent(event);
+                    setShowEditDialog(true);
+                  }}
+                  onDelete={() => {
+                    setSelectedEvent(event);
+                    setShowDeleteDialog(true);
+                  }}
                 />
-              ))
-            ) : (
-              <Card>
-                <CardContent className="py-12 text-center">
-                  <Calendar className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
-                  <h3 className="mb-2 text-lg font-semibold">
-                    Chưa có sự kiện
-                  </h3>
-                  <p className="text-muted-foreground mb-4">
-                    {searchTerm
-                      ? "Không tìm thấy sự kiện nào khớp"
-                      : "Bạn chưa tạo sự kiện âm lịch nào"}
-                  </p>
-                  {!searchTerm && (
-                    <Button onClick={() => setShowCreateDialog(true)}>
-                      <Plus className="mr-2 h-4 w-4" />
-                      Tạo sự kiện âm lịch đầu tiên
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        </TabsContent>
-
-        <TabsContent value="shared" className="space-y-6">
-          {sharedLoading ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <div className="text-muted-foreground">Đang tải...</div>
-              </CardContent>
-            </Card>
-          ) : sharedEvents && sharedEvents.length > 0 ? (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold">
-                  {sharedEvents.length} sự kiện được chia sẻ
-                </h3>
-                <Button variant="outline" asChild>
-                  <Link href="/events/shared">Xem tất cả</Link>
-                </Button>
-              </div>
-              {sharedEvents.slice(0, 10).map((event) => (
-                <SharedEventCard key={event.id} event={event} compact />
               ))}
-              {sharedEvents.length > 10 && (
-                <div className="text-center">
-                  <Button variant="outline" asChild>
-                    <Link href="/events/shared">
-                      Xem thêm {sharedEvents.length - 10} sự kiện
-                    </Link>
+              {filteredEvents.length === 0 && (
+                <div className="space-y-3 py-12 text-center">
+                  <p className="text-muted-foreground">
+                    Không tìm thấy sự kiện nào khớp với “{searchTerm.trim()}”
+                  </p>
+                  <Button variant="outline" onClick={() => setSearchTerm("")}>
+                    Xóa tìm kiếm
                   </Button>
                 </div>
               )}
-            </div>
+            </>
           ) : (
             <Card>
-              <CardContent className="py-12 text-center">
-                <Users className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
-                <h3 className="mb-2 text-lg font-semibold">
+              <CardContent className="py-8 text-center">
+                <Calendar className="text-muted-foreground mx-auto mb-4 size-10" />
+                <h2 className="mb-2 text-lg font-semibold">Chưa có sự kiện</h2>
+                <p className="text-muted-foreground mb-4">
+                  Thêm ngày giỗ, sinh nhật âm lịch để được nhắc trước.
+                </p>
+                <Button onClick={() => setShowCreateDialog(true)}>
+                  <Plus />
+                  Tạo sự kiện đầu tiên
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="shared" className="space-y-4">
+          {sharedLoading ? (
+            <EventListSkeleton />
+          ) : sortedSharedEvents.length > 0 ? (
+            <>
+              {sortedSharedEvents.slice(0, 10).map((event) => (
+                <EventCard
+                  key={event.id}
+                  event={event}
+                  sharedBy={event.sharedBy}
+                />
+              ))}
+              <div className="text-center">
+                <Button variant="outline" asChild>
+                  <Link href="/events/shared">
+                    {sortedSharedEvents.length > 10
+                      ? `Xem tất cả ${sortedSharedEvents.length} sự kiện`
+                      : "Xem theo người chia sẻ"}
+                  </Link>
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Card>
+              <CardContent className="py-8 text-center">
+                <Users className="text-muted-foreground mx-auto mb-4 size-10" />
+                <h2 className="mb-2 text-lg font-semibold">
                   Chưa có sự kiện được chia sẻ
-                </h3>
+                </h2>
                 <p className="text-muted-foreground mb-4">
                   Khi có người chia sẻ sự kiện với bạn và bạn chấp nhận, các sự
                   kiện sẽ xuất hiện ở đây.
                 </p>
                 <Button asChild>
                   <Link href="/sharing">
-                    <Users className="mr-2 h-4 w-4" />
+                    <Users className="h-4 w-4" />
                     Xem lời mời chia sẻ
                   </Link>
                 </Button>
@@ -444,18 +250,25 @@ export default function EventsPage() {
 
       <CreateEventDialog
         open={showCreateDialog}
-        onOpenChange={handleCloseCreateDialog}
+        onOpenChange={setShowCreateDialog}
       />
 
       <EditEventDialog
         open={showEditDialog}
-        onOpenChange={handleCloseEditDialog}
+        onOpenChange={(open) => {
+          setShowEditDialog(open);
+          // Clearing it makes the form start fresh next time
+          if (!open) setSelectedEvent(null);
+        }}
         event={selectedEvent}
       />
 
       <DeleteEventDialog
         open={showDeleteDialog}
-        onOpenChange={handleCloseDeleteDialog}
+        onOpenChange={(open) => {
+          setShowDeleteDialog(open);
+          if (!open) setSelectedEvent(null);
+        }}
         event={selectedEvent}
       />
 
@@ -470,4 +283,8 @@ export default function EventsPage() {
       />
     </div>
   );
+}
+
+function EventListSkeleton() {
+  return Array.from({ length: 4 }, (_, i) => <EventCardSkeleton key={i} />);
 }

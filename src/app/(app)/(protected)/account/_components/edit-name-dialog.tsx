@@ -28,7 +28,7 @@ import { api } from "@/trpc/react";
 
 const formSchema = z.object({
   name: z.string().min(2, {
-    message: "Name must be at least 2 characters.",
+    message: "Tên phải có ít nhất 2 ký tự.",
   }),
 });
 
@@ -54,12 +54,12 @@ export function EditNameDialog({
 
   const updateNameMutation = api.user.updateName.useMutation({
     onSuccess: async () => {
-      toast.success("Name updated successfully!");
+      toast.success("Đã cập nhật tên");
       await onSuccess?.();
       setOpen(false);
     },
     onError: (error) => {
-      toast.error("Failed to update name.", {
+      toast.error("Không thể cập nhật tên.", {
         description: error.message,
       });
     },
@@ -72,13 +72,13 @@ export function EditNameDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline">Edit</Button>
+        <Button variant="outline">Sửa tên</Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Edit Name</DialogTitle>
+          <DialogTitle>Sửa tên</DialogTitle>
           <DialogDescription>
-            Make changes to your name here. Click save when {"you're"} done.
+            Tên này hiển thị với những người bạn chia sẻ sự kiện.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -88,29 +88,24 @@ export function EditNameDialog({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel>Tên</FormLabel>
                   <FormControl>
-                    <Input {...field} />
+                    <Input autoComplete="name" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end gap-2">
               <Button
-                size="lg"
                 variant="outline"
                 onClick={() => setOpen(false)}
                 type="button"
               >
-                Cancel
+                Hủy
               </Button>
-              <Button
-                size="lg"
-                type="submit"
-                isLoading={updateNameMutation.isPending}
-              >
-                Save
+              <Button type="submit" isLoading={updateNameMutation.isPending}>
+                Lưu
               </Button>
             </div>
           </form>
