@@ -34,7 +34,7 @@ export default function AppLayout({
         <div className="container mx-auto px-4 py-8">
           <div className="text-muted-foreground *:[a]:hover:text-primary flex flex-wrap justify-center gap-x-2 text-center text-xs text-balance *:[a]:underline *:[a]:underline-offset-4">
             <span>
-              Thực hiện bởi{" "}
+              Made by{" "}
               <a href="https://github.com/zlatanpham" className="underline">
                 Zlatan Pham
               </a>

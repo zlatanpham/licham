@@ -165,7 +165,7 @@ export function CreateEventDialog({
             <Label htmlFor="title">Tên sự kiện *</Label>
             <Input
               id="title"
-              placeholder="Ví dụ: Sinh nhật mẹ"
+              placeholder="Ví dụ: Giỗ cụ..."
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
