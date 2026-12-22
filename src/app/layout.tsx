@@ -14,7 +14,7 @@ import { AppUpdateToast } from "@/components/app-update-toast";
 import { ErrorBoundary } from "@/components/error-boundary";
 
 export const metadata: Metadata = {
-  title: "Âm Lịch Việt Nam",
+  title: "Lịch âm",
   description:
     "Xem ngày âm lịch, quản lý sự kiện âm lịch, nhận thông báo ngày quan trọng",
   keywords: [
@@ -25,9 +25,9 @@ export const metadata: Metadata = {
     "nhắc nhở",
     "pha trăng",
   ],
-  authors: [{ name: "Âm Lịch Việt Nam" }],
-  creator: "Âm Lịch Việt Nam",
-  publisher: "Âm Lịch Việt Nam",
+  authors: [{ name: "Lịch âm" }],
+  creator: "Lịch âm",
+  publisher: "Lịch âm",
   formatDetection: {
     email: false,
     address: false,
@@ -45,15 +45,15 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Âm Lịch VN",
+    title: "Lịch âm",
   },
-  applicationName: "Âm Lịch Việt Nam",
+  applicationName: "Lịch âm",
   category: "productivity",
   classification: "productivity",
   other: {
     "mobile-web-app-capable": "yes",
     "mobile-web-app-status-bar-style": "default",
-    "mobile-web-app-title": "Âm Lịch VN",
+    "mobile-web-app-title": "Lịch âm",
   },
 };
 

@@ -328,7 +328,7 @@ self.addEventListener("push", (event) => {
     data = {};
   }
 
-  const title = data.title || "Âm Lịch Việt Nam";
+  const title = data.title || "Lịch âm";
   const options = {
     body: data.body || "Bạn có thông báo mới",
     icon: data.icon || "/icon-192x192.png",

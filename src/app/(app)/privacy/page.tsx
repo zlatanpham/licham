@@ -1,7 +1,7 @@
 import { type Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Chính sách quyền riêng tư - Âm Lịch Việt Nam",
+  title: "Chính sách quyền riêng tư - Lịch âm",
 };
 
 const sections = [
@@ -64,7 +64,7 @@ export default function PrivacyPage() {
           bất cứ lúc nào. Để yêu cầu xóa tài khoản hoặc đặt câu hỏi, hãy liên hệ
           qua{" "}
           <a
-            href="https://github.com/zlatanpham/am-lich/issues"
+            href="https://github.com/zlatanpham/licham/issues"
             className="underline underline-offset-4"
           >
             GitHub

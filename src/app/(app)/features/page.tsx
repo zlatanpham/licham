@@ -32,7 +32,7 @@ export default function FeaturesPage() {
           <div className="bg-primary/10 text-primary flex h-12 w-12 items-center justify-center rounded-lg">
             <CalendarIcon className="h-6 w-6" />
           </div>
-          <h2 className="text-2xl font-bold">Xem Lịch Âm</h2>
+          <h2 className="text-2xl font-bold">Xem lịch âm</h2>
           <p className="text-muted-foreground">
             Xem lịch âm theo tháng với giao diện trực quan. Chuyển đổi dễ dàng
             giữa ngày dương lịch và âm lịch, hiển thị các ngày lễ quan trọng và
@@ -415,7 +415,7 @@ export default function FeaturesPage() {
       {/* Footer Call to Action (Simple) */}
       <div className="bg-muted rounded-3xl px-8 py-12 text-center shadow-sm">
         <h2 className="mb-4 text-2xl font-bold">
-          Trải nghiệm Lịch Âm ngay hôm nay
+          Trải nghiệm Lịch âm ngay hôm nay
         </h2>
         <p className="text-muted-foreground mx-auto mb-8 max-w-xl">
           Hãy bắt đầu quản lý các sự kiện tâm linh và truyền thống của gia đình

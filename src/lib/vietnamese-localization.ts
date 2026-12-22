@@ -48,7 +48,7 @@ export const vietnameseDateFormats = {
  */
 export const vietnameseText = {
   // Navigation and General
-  appName: "Âm Lịch Việt Nam",
+  appName: "Lịch âm",
   home: "Trang chủ",
   calendar: "Lịch",
   events: "Sự kiện",

@@ -10,7 +10,7 @@ import { HydrateClient } from "@/trpc/server";
 import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
-  title: "Đăng nhập - Âm Lịch Việt Nam",
+  title: "Đăng nhập - Lịch âm",
   description: "Đăng nhập để quản lý sự kiện âm lịch và nhận thông báo",
 };
 

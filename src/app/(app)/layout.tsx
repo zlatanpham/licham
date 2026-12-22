@@ -45,7 +45,7 @@ export default function AppLayout({
             <Link href="/privacy">Quyền riêng tư</Link>
             <span className="text-muted-foreground/50">•</span>
             <a
-              href="https://github.com/zlatanpham/am-lich"
+              href="https://github.com/zlatanpham/licham"
               target="_blank"
               rel="noopener noreferrer"
             >

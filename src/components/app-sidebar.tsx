@@ -40,7 +40,7 @@ const data = {
   navSecondary: [
     {
       title: "Góp ý phản hồi",
-      url: "https://github.com/your-username/am-lich/issues",
+      url: "https://github.com/zlatanpham/licham/issues",
       icon: Send,
     },
   ],

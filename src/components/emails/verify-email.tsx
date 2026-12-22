@@ -14,7 +14,7 @@ const button = createButtonStyle(buttonColors.default);
 export const VerifyEmail = ({ verifyLink }: { verifyLink: string }) => (
   <EmailLayout
     preview="Xác minh email của bạn"
-    footerText="Nếu bạn không tạo tài khoản Âm Lịch, hãy bỏ qua email này và đừng bấm vào nút xác minh."
+    footerText="Nếu bạn không tạo tài khoản Lịch âm, hãy bỏ qua email này và đừng bấm vào nút xác minh."
   >
     <Text style={paragraph}>Chào bạn,</Text>
     <Text style={paragraph}>

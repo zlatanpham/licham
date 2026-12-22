@@ -1,4 +1,4 @@
-# Âm Lịch - Vietnamese Lunar Calendar
+# Licham (Lịch âm) - Vietnamese Lunar Calendar
 
 A comprehensive Vietnamese lunar calendar web application with event management and cultural context.
 
@@ -33,7 +33,7 @@ A comprehensive Vietnamese lunar calendar web application with event management 
 
 ```bash
 git clone <your-repo-url>
-cd am-lich
+cd licham
 pnpm install
 ```
 

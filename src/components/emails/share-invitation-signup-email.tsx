@@ -27,7 +27,7 @@ export const ShareInvitationSignupEmail = ({
     <Text style={paragraph}>Xin chào,</Text>
     <Text style={paragraph}>
       <strong>{ownerName}</strong> muốn chia sẻ các sự kiện âm lịch của họ với
-      bạn trên Lịch Âm.
+      bạn trên Lịch âm.
     </Text>
     <Text style={paragraph}>
       Để xem các sự kiện được chia sẻ, vui lòng tạo tài khoản bằng cách nhấp vào

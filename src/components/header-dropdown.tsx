@@ -116,7 +116,7 @@ export function HeaderDropdown() {
 
         <DropdownMenuItem asChild>
           <a
-            href="https://github.com/zlatanpham/am-lich/issues"
+            href="https://github.com/zlatanpham/licham/issues"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center"
