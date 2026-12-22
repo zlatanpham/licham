@@ -239,7 +239,7 @@ Ensure all production environment variables are set:
 
 - `DATABASE_URL` - Production PostgreSQL connection
 - `AUTH_SECRET` - Strong random secret (use `openssl rand -base64 32`)
-- `NEXTAUTH_URL` - Your production domain
+- `APP_URL` - Your main production address, used for links in emails (leave `NEXTAUTH_URL` unset so sign-in works on every domain)
 - `AUTH_GOOGLE_ID` & `AUTH_GOOGLE_SECRET` - Google OAuth credentials (optional)
 - `RESEND_API_KEY` and `EMAIL_FROM`
 - `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` - For push notifications

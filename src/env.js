@@ -17,7 +17,10 @@ export const env = createEnv({
     DATABASE_URL: z.string().url(),
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().optional(),
-    NEXTAUTH_URL: z.string().url(),
+    // Address used for links in emails. Production sets APP_URL and leaves
+    // NEXTAUTH_URL unset: Auth.js would otherwise force every sign-in onto that
+    // one address, breaking sign-in on the app's other domains.
+    APP_URL: z.string().url(),
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
@@ -48,7 +51,7 @@ export const env = createEnv({
     AUTH_GOOGLE_SECRET: process.env.AUTH_GOOGLE_SECRET,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
-    NEXTAUTH_URL: process.env.NEXTAUTH_URL,
+    APP_URL: process.env.APP_URL || process.env.NEXTAUTH_URL,
     NODE_ENV: process.env.NODE_ENV,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
     VAPID_SUBJECT: process.env.VAPID_SUBJECT,

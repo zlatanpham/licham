@@ -3,7 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 
 const { send } = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendVerificationEmail: send }));
-vi.mock("@/env.js", () => ({ env: { NEXTAUTH_URL: "https://app.test" } }));
+vi.mock("@/env.js", () => ({ env: { APP_URL: "https://app.test" } }));
 
 import {
   confirmEmailVerification,

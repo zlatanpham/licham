@@ -248,7 +248,7 @@ export const userRouter = createTRPCRouter({
         },
       });
 
-      const resetLink = `${env.NEXTAUTH_URL}/reset-password?token=${resetToken}`;
+      const resetLink = `${env.APP_URL}/reset-password?token=${resetToken}`;
 
       await sendPasswordResetEmail(user.email!, resetToken, resetLink);
 

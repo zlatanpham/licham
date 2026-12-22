@@ -40,7 +40,7 @@ export async function requestEmailVerification(
 
   const { success } = await sendVerificationEmail(
     email,
-    `${env.NEXTAUTH_URL}/verify-email?token=${token}`,
+    `${env.APP_URL}/verify-email?token=${token}`,
   );
   if (!success) {
     // Let the user retry straight away

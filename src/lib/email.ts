@@ -71,7 +71,7 @@ export async function sendShareInvitationSignupEmail(
   token: string,
 ) {
   try {
-    const signupLink = `${env.NEXTAUTH_URL}/signup?invitation=${token}`;
+    const signupLink = `${env.APP_URL}/signup?invitation=${token}`;
 
     const { data, error } = await resend.emails.send({
       from: env.EMAIL_FROM ?? "noreply@example.com",
@@ -106,7 +106,7 @@ export async function sendShareInvitationNotificationEmail(
   ownerName: string,
 ) {
   try {
-    const sharingLink = `${env.NEXTAUTH_URL}/sharing`;
+    const sharingLink = `${env.APP_URL}/sharing`;
 
     const { data, error } = await resend.emails.send({
       from: env.EMAIL_FROM ?? "noreply@example.com",
@@ -145,7 +145,7 @@ export async function sendShareAcceptedEmail(
   recipientName: string,
 ) {
   try {
-    const sharingLink = `${env.NEXTAUTH_URL}/sharing`;
+    const sharingLink = `${env.APP_URL}/sharing`;
 
     const { data, error } = await resend.emails.send({
       from: env.EMAIL_FROM ?? "noreply@example.com",
