@@ -4,7 +4,22 @@ import { useEffect, useState, useCallback, useRef } from "react";
 
 const UPDATE_DISMISSED_KEY = "app-update-dismissed";
 const UPDATE_DISMISSED_TIME_KEY = "app-update-dismissed-time";
+const RELOADED_FOR_VERSION_KEY = "app-update-reloaded-for";
 const UPDATE_REMINDER_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
+
+// Allows one automatic reload per server version, so a mismatch that reloading
+// does not fix cannot turn into an endless reload loop.
+function claimAutoReload(version: string): boolean {
+  try {
+    if (sessionStorage.getItem(RELOADED_FOR_VERSION_KEY) === version) {
+      return false;
+    }
+    sessionStorage.setItem(RELOADED_FOR_VERSION_KEY, version);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 type UpdateStatus = "checking" | "available" | "not-available" | "dismissed";
 
@@ -127,6 +142,16 @@ export function useAppUpdate(): UseAppUpdateReturn {
         console.log("[AppUpdate] Server version.json:", data);
 
         if (data.version && data.version !== currentVersion) {
+          if (!claimAutoReload(data.version)) {
+            console.warn("[AppUpdate] Still mismatched after reloading");
+            setUpdateInfo({
+              version: data.version,
+              currentVersion: currentVersion ?? "unknown",
+            });
+            setStatus(isUpdateDismissed() ? "dismissed" : "available");
+            return;
+          }
+
           // Version mismatch - clear all caches and reload immediately
           // This prevents stale cached JS from causing runtime errors
           console.log(
@@ -155,7 +180,7 @@ export function useAppUpdate(): UseAppUpdateReturn {
         console.error("[AppUpdate] Failed to fetch version.json:", error);
         setStatus("not-available");
       });
-  }, []);
+  }, [isUpdateDismissed]);
 
   // Check for updates when app comes back from background
   useEffect(() => {

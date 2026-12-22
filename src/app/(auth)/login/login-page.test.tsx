@@ -6,6 +6,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({
     replace: vi.fn(),
   }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -58,9 +59,7 @@ describe("LoginPage", () => {
 
     // Check Vietnamese title and description
     expect(screen.getByText("Chào mừng trở lại")).toBeInTheDocument();
-    expect(
-      screen.getByText("Đăng nhập bằng email và mật khẩu của bạn"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Đăng nhập để tiếp tục")).toBeInTheDocument();
 
     // Check Vietnamese form labels
     expect(screen.getByLabelText("Email")).toBeInTheDocument();

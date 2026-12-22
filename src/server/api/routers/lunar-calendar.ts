@@ -25,6 +25,7 @@ import {
   getVietnamTime,
   getVietnameseDayAssessment,
 } from "@/lib/vietnamese-localization";
+import { occurrencesBetween } from "@/lib/event-occurrences";
 
 export const lunarCalendarRouter = createTRPCRouter({
   /**
@@ -340,18 +341,6 @@ export const lunarCalendarRouter = createTRPCRouter({
       // If user is authenticated, fetch their events for this month
       let userEvents: Array<{ id: string; title: string; date: Date }> = [];
       if (ctx.session?.user?.id) {
-        // Get start and end of the month to filter events
-        const startOfMonth = new Date(input.year, input.month, 1);
-        const endOfMonth = new Date(
-          input.year,
-          input.month + 1,
-          0,
-          23,
-          59,
-          59,
-          999,
-        );
-
         // Fetch lunar calendar events
         const lunarEvents = await ctx.db.lunarEvent.findMany({
           where: {
@@ -364,6 +353,7 @@ export const lunarCalendarRouter = createTRPCRouter({
             lunarYear: true,
             lunarMonth: true,
             lunarDay: true,
+            isLeapMonth: true,
             isRecurring: true,
             eventType: true,
             ancestorName: true,
@@ -371,90 +361,13 @@ export const lunarCalendarRouter = createTRPCRouter({
           },
         });
 
-        // Convert lunar events to gregorian dates and filter for this month
-        const lunarEventsForMonth: Array<{
-          id: string;
-          title: string;
-          date: Date;
-          eventType?: string;
-          ancestorName?: string | null;
-          ancestorPrecall?: string | null;
-        }> = [];
-
-        for (const lunarEvent of lunarEvents) {
-          try {
-            if (lunarEvent.isRecurring) {
-              // For recurring events, check both current year and previous year
-              // because lunar months can span across Gregorian years
-              const yearsToCheck = [input.year - 1, input.year, input.year + 1];
-
-              for (const year of yearsToCheck) {
-                try {
-                  const gregorianDate = lunarToGregorian(
-                    year,
-                    lunarEvent.lunarMonth,
-                    lunarEvent.lunarDay,
-                  );
-
-                  // Check if the event falls within the current month
-                  if (
-                    gregorianDate >= startOfMonth &&
-                    gregorianDate <= endOfMonth
-                  ) {
-                    // Avoid duplicates by checking if we already added this event for this date
-                    const existingEvent = lunarEventsForMonth.find(
-                      (e) =>
-                        e.id === lunarEvent.id &&
-                        e.date.toDateString() === gregorianDate.toDateString(),
-                    );
-
-                    if (!existingEvent) {
-                      lunarEventsForMonth.push({
-                        id: lunarEvent.id,
-                        title: lunarEvent.title,
-                        date: gregorianDate,
-                        eventType: lunarEvent.eventType,
-                        ancestorName: lunarEvent.ancestorName,
-                        ancestorPrecall: lunarEvent.ancestorPrecall,
-                      });
-                    }
-                  }
-                } catch {
-                  // Skip invalid dates for this year - some lunar dates might not exist in certain years
-                  continue;
-                }
-              }
-            } else {
-              // For non-recurring events, only check the specific year
-              const gregorianDate = lunarToGregorian(
-                lunarEvent.lunarYear,
-                lunarEvent.lunarMonth,
-                lunarEvent.lunarDay,
-              );
-
-              // Check if the event falls within the current month
-              if (
-                gregorianDate >= startOfMonth &&
-                gregorianDate <= endOfMonth
-              ) {
-                lunarEventsForMonth.push({
-                  id: lunarEvent.id,
-                  title: lunarEvent.title,
-                  date: gregorianDate,
-                  eventType: lunarEvent.eventType,
-                  ancestorName: lunarEvent.ancestorName,
-                  ancestorPrecall: lunarEvent.ancestorPrecall,
-                });
-              }
-            }
-          } catch {
-            // Skip invalid lunar dates
-            continue;
-          }
-        }
-
-        // Use only lunar events
-        userEvents = lunarEventsForMonth;
+        userEvents = lunarEvents.flatMap((event) =>
+          occurrencesBetween(
+            event,
+            new Date(input.year, input.month, 1),
+            new Date(input.year, input.month + 1, 0),
+          ).map(({ date }) => ({ ...event, date })),
+        );
 
         // Sort events by date
         userEvents.sort((a, b) => a.date.getTime() - b.date.getTime());

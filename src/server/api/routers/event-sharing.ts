@@ -11,11 +11,13 @@ import {
   sendShareAcceptedEmail,
   sendShareDeclinedEmail,
 } from "@/lib/email";
+import { gregorianToLunar, formatLunarDate } from "@/lib/lunar-calendar";
 import {
-  lunarToGregorian,
-  gregorianToLunar,
-  formatLunarDate,
-} from "@/lib/lunar-calendar";
+  fromWireRange,
+  occurrenceInLunarYear,
+  occurrencesBetween,
+  toWireDate,
+} from "@/lib/event-occurrences";
 
 export const eventSharingRouter = createTRPCRouter({
   /**
@@ -255,8 +257,17 @@ export const eventSharingRouter = createTRPCRouter({
       const now = new Date();
       const user = await ctx.db.user.findUnique({
         where: { id: userId },
-        select: { name: true, email: true },
+        select: { name: true, email: true, emailVerified: true },
       });
+
+      // Invitations are addressed to an email, and anyone can sign up with
+      // someone else's, so ownership must be proven before events are revealed.
+      if (input.action === "accept" && !user?.emailVerified) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Vui lòng xác minh email trước khi chấp nhận lời mời",
+        });
+      }
 
       const recipientName =
         user?.name || user?.email || share.recipientEmail || "Someone";
@@ -436,81 +447,42 @@ export const eventSharingRouter = createTRPCRouter({
         ],
       });
 
-      // Process events with date calculation
-      const processedEvents = events.map((event) => {
-        let gregorianDate: Date | null = null;
-        let lunarDateFormatted = "";
+      const shared = events.map((event) => ({
+        ...event,
+        isShared: true,
+        sharedBy: event.user,
+      }));
 
-        try {
-          gregorianDate = lunarToGregorian(
-            event.lunarYear,
-            event.lunarMonth,
-            event.lunarDay,
-          );
-          const lunarInfo = gregorianToLunar(gregorianDate);
-          lunarDateFormatted = formatLunarDate(lunarInfo);
-        } catch (error) {
-          console.warn(`Error calculating dates for event ${event.id}:`, error);
-          lunarDateFormatted = `Âm lịch năm ${event.lunarYear} tháng ${event.lunarMonth} ngày ${event.lunarDay}`;
-        }
-
-        return {
-          ...event,
-          gregorianDate,
-          lunarDateFormatted,
-          isShared: true,
-          sharedBy: event.user,
-        };
-      });
-
-      // Filter by date range if provided
       if (input.startDate || input.endDate) {
-        const startDate = input.startDate || new Date(0);
-        const endDate = input.endDate || new Date(9999, 11, 31);
+        const range = fromWireRange(
+          input.startDate ?? new Date(0),
+          input.endDate ?? new Date(Date.UTC(2100, 11, 31)),
+        );
+        if (!range) return [];
 
-        const filteredEvents = [];
-        for (const event of processedEvents) {
-          if (event.isRecurring) {
-            // For recurring events, check if any occurrence falls in range
-            const startYear = startDate.getFullYear();
-            const endYear = endDate.getFullYear();
-
-            for (let year = startYear - 1; year <= endYear; year++) {
-              try {
-                const gregorianDate = lunarToGregorian(
-                  year,
-                  event.lunarMonth,
-                  event.lunarDay,
-                );
-
-                if (gregorianDate >= startDate && gregorianDate <= endDate) {
-                  const lunarInfo = gregorianToLunar(gregorianDate);
-                  filteredEvents.push({
-                    ...event,
-                    gregorianDate,
-                    lunarDateFormatted: formatLunarDate(lunarInfo),
-                    isRecurringInstance: year !== event.lunarYear,
-                  });
-                }
-              } catch {
-                // Skip invalid dates
-                continue;
-              }
-            }
-          } else if (event.gregorianDate) {
-            if (
-              event.gregorianDate >= startDate &&
-              event.gregorianDate <= endDate
-            ) {
-              filteredEvents.push(event);
-            }
-          }
-        }
-
-        return filteredEvents;
+        return shared.flatMap((event) =>
+          occurrencesBetween(event, range.from, range.to).map(
+            ({ date, lunarYear }) => ({
+              ...event,
+              gregorianDate: toWireDate(date),
+              lunarDateFormatted: formatLunarDate(gregorianToLunar(date)),
+              isRecurringInstance: lunarYear !== event.lunarYear,
+            }),
+          ),
+        );
       }
 
-      return processedEvents;
+      return shared.map((event) => {
+        const date = occurrenceInLunarYear(event, event.lunarYear);
+        return {
+          ...event,
+          gregorianDate: date && toWireDate(date),
+          lunarDateFormatted: date
+            ? formatLunarDate(gregorianToLunar(date))
+            : `Âm lịch năm ${event.lunarYear} tháng ${event.lunarMonth} ngày ${event.lunarDay}`,
+          isRecurringInstance: false,
+        };
+      });
     }),
 
   /**
@@ -623,110 +595,17 @@ export const eventSharingRouter = createTRPCRouter({
         },
       });
 
-      // Process events and filter by date range
-      const eventsInRange: Array<{
-        id: string;
-        title: string;
-        description: string | null;
-        lunarYear: number;
-        lunarMonth: number;
-        lunarDay: number;
-        isRecurring: boolean;
-        reminderDays: number;
-        eventType: string;
-        ancestorName: string | null;
-        ancestorPrecall: string | null;
-        gregorianDate: Date;
-        lunarDateFormatted: string;
-        isShared: boolean;
-        sharedBy: {
-          id: string;
-          name: string | null;
-          email: string | null;
-          image: string | null;
-        };
-        isRecurringInstance?: boolean;
-      }> = [];
-
-      for (const event of events) {
-        try {
-          if (event.isRecurring) {
-            // For recurring events, check occurrences in range
-            const startYear = startDate.getFullYear();
-            const endYear = endDate.getFullYear();
-
-            for (let year = startYear - 1; year <= endYear; year++) {
-              try {
-                const gregorianDate = lunarToGregorian(
-                  year,
-                  event.lunarMonth,
-                  event.lunarDay,
-                );
-
-                if (gregorianDate >= startDate && gregorianDate <= endDate) {
-                  const lunarInfo = gregorianToLunar(gregorianDate);
-                  eventsInRange.push({
-                    id: event.id,
-                    title: event.title,
-                    description: event.description,
-                    lunarYear: event.lunarYear,
-                    lunarMonth: event.lunarMonth,
-                    lunarDay: event.lunarDay,
-                    isRecurring: event.isRecurring,
-                    reminderDays: event.reminderDays,
-                    eventType: event.eventType,
-                    ancestorName: event.ancestorName,
-                    ancestorPrecall: event.ancestorPrecall,
-                    gregorianDate,
-                    lunarDateFormatted: formatLunarDate(lunarInfo),
-                    isShared: true,
-                    sharedBy: event.user,
-                    isRecurringInstance: year !== event.lunarYear,
-                  });
-                }
-              } catch {
-                // Skip invalid dates
-                continue;
-              }
-            }
-          } else {
-            try {
-              const gregorianDate = lunarToGregorian(
-                event.lunarYear,
-                event.lunarMonth,
-                event.lunarDay,
-              );
-
-              if (gregorianDate >= startDate && gregorianDate <= endDate) {
-                const lunarInfo = gregorianToLunar(gregorianDate);
-                eventsInRange.push({
-                  id: event.id,
-                  title: event.title,
-                  description: event.description,
-                  lunarYear: event.lunarYear,
-                  lunarMonth: event.lunarMonth,
-                  lunarDay: event.lunarDay,
-                  isRecurring: event.isRecurring,
-                  reminderDays: event.reminderDays,
-                  eventType: event.eventType,
-                  ancestorName: event.ancestorName,
-                  ancestorPrecall: event.ancestorPrecall,
-                  gregorianDate,
-                  lunarDateFormatted: formatLunarDate(lunarInfo),
-                  isShared: true,
-                  sharedBy: event.user,
-                });
-              }
-            } catch {
-              // Skip invalid dates
-              continue;
-            }
-          }
-        } catch (error) {
-          console.warn(`Error processing shared event ${event.id}:`, error);
-        }
-      }
-
-      return eventsInRange;
+      return events.flatMap((event) =>
+        occurrencesBetween(event, startDate, endDate).map(
+          ({ date, lunarYear }) => ({
+            ...event,
+            gregorianDate: toWireDate(date),
+            lunarDateFormatted: formatLunarDate(gregorianToLunar(date)),
+            isShared: true,
+            sharedBy: event.user,
+            isRecurringInstance: lunarYear !== event.lunarYear,
+          }),
+        ),
+      );
     }),
 });

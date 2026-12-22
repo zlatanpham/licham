@@ -9,6 +9,7 @@ import {
   SentShareCard,
   ReceivedShareCard,
 } from "@/components/sharing/share-invitation-card";
+import { VerifyEmailNotice } from "@/components/verify-email-notice";
 import { api } from "@/trpc/react";
 import { Plus, Send, Inbox, Users } from "lucide-react";
 import { useSession } from "next-auth/react";
@@ -47,6 +48,8 @@ export default function SharingPage() {
           Mời chia sẻ
         </Button>
       </div>
+
+      <VerifyEmailNotice />
 
       <Tabs defaultValue="received" className="space-y-6">
         <TabsList className="w-full sm:w-fit">

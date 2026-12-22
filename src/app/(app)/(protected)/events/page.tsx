@@ -35,8 +35,10 @@ type LunarEvent = {
   lunarYear: number;
   lunarMonth: number;
   lunarDay: number;
+  isLeapMonth: boolean;
   isRecurring: boolean;
   reminderDays: number;
+  remindOnDay: boolean;
   gregorianDate?: Date | null;
   lunarDateFormatted?: string;
 };

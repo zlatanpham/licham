@@ -76,7 +76,7 @@ model User {
   VietnameseLunarEvent             VietnameseLunarEvent[]
   sharedEventsOwned                EventShare[]                      @relation("EventShareOwner")
   sharedEventsReceived             EventShare[]                      @relation("EventShareRecipient")
-  pushSubscription                 PushSubscription?
+  pushSubscriptions                PushSubscription[]
   notificationPreference           NotificationPreference?
   notificationLogs                 NotificationLog[]
 }
@@ -160,9 +160,11 @@ model LunarEvent {
   lunarYear       Int
   lunarMonth      Int      @db.SmallInt
   lunarDay        Int      @db.SmallInt
+  isLeapMonth     Boolean  @default(false)
   isRecurring     Boolean  @default(false)
   isActive        Boolean  @default(true)
   reminderDays    Int      @default(3) @db.SmallInt
+  remindOnDay     Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   ancestorName    String?  @db.VarChar(255)
@@ -219,8 +221,8 @@ model EventShareInvitation {
 
 model PushSubscription {
   id        String   @id @default(cuid())
-  userId    String   @unique
-  endpoint  String   @db.Text
+  userId    String
+  endpoint  String   @unique @db.Text
   p256dh    String   @db.Text
   auth      String   @db.Text
   createdAt DateTime @default(now())

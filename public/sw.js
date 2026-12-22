@@ -4,12 +4,9 @@ const STATIC_CACHE = "lunar-calendar-static-v1";
 const DYNAMIC_CACHE = "lunar-calendar-dynamic-v1";
 
 // Files to cache for offline functionality
-const STATIC_FILES = [
-  "/",
-  "/calendar",
-  "/manifest.json",
-  // Add core CSS and JS files here when built
-];
+// (one missing file makes the whole precache fail, so list only real ones; "/"
+// is cached on first visit instead, because this cache is never refreshed)
+const STATIC_FILES = ["/manifest.json"];
 
 // Install event - cache static resources
 self.addEventListener("install", (event) => {
@@ -186,7 +183,7 @@ async function handlePageRequest(event) {
     // Serve offline page for navigation requests
     if (request.mode === "navigate") {
       return (
-        caches.match("/calendar") ||
+        (await caches.match("/")) ||
         new Response(
           `
         <!DOCTYPE html>
@@ -365,7 +362,8 @@ self.addEventListener("notificationclick", (event) => {
 
   event.notification.close();
 
-  const url = event.notification.data?.url || "/";
+  const url = new URL(event.notification.data?.url || "/", self.location.origin)
+    .href;
 
   // Clear badge when user interacts with notification
   if ("clearAppBadge" in navigator) {

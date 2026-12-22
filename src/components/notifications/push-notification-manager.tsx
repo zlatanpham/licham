@@ -12,6 +12,8 @@ export function PushNotificationManager() {
     useState<NotificationPermission>("default");
   const [isSubscribing, setIsSubscribing] = useState(false);
   const [isUnsubscribing, setIsUnsubscribing] = useState(false);
+  // This browser's own subscription; other devices have their own
+  const [endpoint, setEndpoint] = useState<string | null>(null);
 
   const { data: status, refetch: refetchStatus } =
     api.push.getStatus.useQuery();
@@ -43,6 +45,10 @@ export function PushNotificationManager() {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsSupported(true);
       setPermission(Notification.permission);
+      void navigator.serviceWorker.ready
+        .then((registration) => registration.pushManager.getSubscription())
+        .then((subscription) => setEndpoint(subscription?.endpoint ?? null))
+        .catch(() => setEndpoint(null));
     }
   }, []);
 
@@ -96,6 +102,7 @@ export function PushNotificationManager() {
           p256dh: subJson.keys.p256dh,
           auth: subJson.keys.auth,
         });
+        setEndpoint(subscription.endpoint);
       }
     } catch (error) {
       console.error("Error subscribing:", error);
@@ -114,9 +121,11 @@ export function PushNotificationManager() {
 
       if (subscription) {
         await subscription.unsubscribe();
+        await unsubscribeMutation.mutateAsync({
+          endpoint: subscription.endpoint,
+        });
       }
-
-      await unsubscribeMutation.mutateAsync();
+      setEndpoint(null);
     } catch (error) {
       console.error("Error unsubscribing:", error);
       toast.error("Không thể hủy đăng ký");
@@ -134,7 +143,9 @@ export function PushNotificationManager() {
     );
   }
 
-  const isSubscribed = status?.isSubscribed ?? false;
+  const isSubscribed =
+    endpoint !== null && (status?.endpoints.includes(endpoint) ?? false);
+  const otherDevices = (status?.endpoints.length ?? 0) - (isSubscribed ? 1 : 0);
 
   if (permission === "denied") {
     return (
@@ -164,7 +175,7 @@ export function PushNotificationManager() {
           </div>
           <div>
             <p className="font-medium">
-              {isSubscribed ? "Đã bật thông báo" : "Thông báo đẩy"}
+              {isSubscribed ? "Đã bật trên thiết bị này" : "Thông báo đẩy"}
             </p>
             <p className="text-muted-foreground text-sm">
               {isSubscribed
@@ -214,6 +225,12 @@ export function PushNotificationManager() {
           </Button>
         )}
       </div>
+
+      {otherDevices > 0 && (
+        <p className="text-muted-foreground text-sm">
+          Đang bật trên {otherDevices} thiết bị khác.
+        </p>
+      )}
 
       {isSubscribed && status?.preferences?.enabled && (
         <div className="flex items-center gap-2 text-sm text-green-600">

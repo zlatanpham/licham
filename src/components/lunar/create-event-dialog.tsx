@@ -15,13 +15,24 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  EMPTY_LUNAR_DATE,
+  LunarDateFields,
+  ReminderFields,
+  parseLunarDate,
+} from "@/components/lunar/lunar-date-fields";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 
 interface CreateEventDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  initialLunarDate?: { year: number; month: number; day: number };
+  initialLunarDate?: {
+    year: number;
+    month: number;
+    day: number;
+    isLeapMonth: boolean;
+  };
   onEventCreated?: () => void;
 }
 
@@ -33,9 +44,9 @@ export function CreateEventDialog({
 }: CreateEventDialogProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [lunarYear, setLunarYear] = useState("");
-  const [lunarMonth, setLunarMonth] = useState("");
-  const [lunarDay, setLunarDay] = useState("");
+  const [lunarDate, setLunarDate] = useState(EMPTY_LUNAR_DATE);
+  const [reminderDays, setReminderDays] = useState("3");
+  const [remindOnDay, setRemindOnDay] = useState(true);
   const [isRecurring, setIsRecurring] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [eventType, setEventType] = useState<"general" | "ancestor_worship">(
@@ -76,9 +87,12 @@ export function CreateEventDialog({
       isMountedRef.current = true;
       if (initialLunarDate) {
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        setLunarYear(initialLunarDate.year.toString());
-        setLunarMonth(initialLunarDate.month.toString());
-        setLunarDay(initialLunarDate.day.toString());
+        setLunarDate({
+          year: initialLunarDate.year.toString(),
+          month: initialLunarDate.month.toString(),
+          day: initialLunarDate.day.toString(),
+          isLeapMonth: initialLunarDate.isLeapMonth,
+        });
       }
     }
   }, [open, initialLunarDate]);
@@ -87,9 +101,9 @@ export function CreateEventDialog({
     if (isMountedRef.current) {
       setTitle("");
       setDescription("");
-      setLunarYear("");
-      setLunarMonth("");
-      setLunarDay("");
+      setLunarDate(EMPTY_LUNAR_DATE);
+      setReminderDays("3");
+      setRemindOnDay(true);
       setIsRecurring(false);
       setEventType("general");
       setAncestorName("");
@@ -100,7 +114,7 @@ export function CreateEventDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!title.trim() || !lunarYear || !lunarMonth || !lunarDay) {
+    if (!title.trim()) {
       toast.error("Vui lòng điền đầy đủ thông tin bắt buộc");
       return;
     }
@@ -114,19 +128,15 @@ export function CreateEventDialog({
       return;
     }
 
-    const year = parseInt(lunarYear);
-    const month = parseInt(lunarMonth);
-    const day = parseInt(lunarDay);
+    const date = parseLunarDate(lunarDate);
+    if (!date) {
+      toast.error("Ngày âm lịch không hợp lệ");
+      return;
+    }
 
-    if (
-      year < 1900 ||
-      year > 2100 ||
-      month < 1 ||
-      month > 12 ||
-      day < 1 ||
-      day > 30
-    ) {
-      toast.error("Năm, tháng và ngày âm lịch không hợp lệ");
+    const reminder = Number(reminderDays || 3);
+    if (!Number.isInteger(reminder) || reminder < 1 || reminder > 30) {
+      toast.error("Số ngày nhắc nhở phải từ 1 đến 30");
       return;
     }
 
@@ -137,10 +147,10 @@ export function CreateEventDialog({
       await createEventMutation.mutateAsync({
         title: title.trim(),
         description: description.trim() || undefined,
-        lunarYear: year,
-        lunarMonth: month,
-        lunarDay: day,
+        ...date,
         isRecurring,
+        reminderDays: reminder,
+        remindOnDay,
         eventType,
         ancestorName:
           eventType === "ancestor_worship" ? ancestorName.trim() : undefined,
@@ -165,7 +175,7 @@ export function CreateEventDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Tạo sự kiện âm lịch mới</DialogTitle>
           <DialogDescription>
@@ -199,9 +209,11 @@ export function CreateEventDialog({
             <Label>Loại sự kiện</Label>
             <RadioGroup
               value={eventType}
-              onValueChange={(value) =>
-                setEventType(value as "general" | "ancestor_worship")
-              }
+              onValueChange={(value) => {
+                setEventType(value as "general" | "ancestor_worship");
+                // A giỗ is held every year
+                if (value === "ancestor_worship") setIsRecurring(true);
+              }}
               className="flex gap-4"
             >
               <div className="flex items-center space-x-2">
@@ -248,48 +260,11 @@ export function CreateEventDialog({
             </>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="lunarYear">Năm âm lịch *</Label>
-            <Input
-              id="lunarYear"
-              type="number"
-              min="1900"
-              max="2100"
-              placeholder={`Ví dụ: ${new Date().getFullYear()}`}
-              value={lunarYear}
-              onChange={(e) => setLunarYear(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="lunarMonth">Tháng âm lịch *</Label>
-              <Input
-                id="lunarMonth"
-                type="number"
-                min="1"
-                max="12"
-                placeholder="1-12"
-                value={lunarMonth}
-                onChange={(e) => setLunarMonth(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="lunarDay">Ngày âm lịch *</Label>
-              <Input
-                id="lunarDay"
-                type="number"
-                min="1"
-                max="30"
-                placeholder="1-30"
-                value={lunarDay}
-                onChange={(e) => setLunarDay(e.target.value)}
-                required
-              />
-            </div>
-          </div>
+          <LunarDateFields
+            value={lunarDate}
+            onChange={setLunarDate}
+            isRecurring={isRecurring}
+          />
 
           <div className="flex items-center space-x-2">
             <Switch
@@ -299,6 +274,13 @@ export function CreateEventDialog({
             />
             <Label htmlFor="recurring">Lặp lại hàng năm</Label>
           </div>
+
+          <ReminderFields
+            reminderDays={reminderDays}
+            onReminderDaysChange={setReminderDays}
+            remindOnDay={remindOnDay}
+            onRemindOnDayChange={setRemindOnDay}
+          />
 
           <DialogFooter>
             <Button

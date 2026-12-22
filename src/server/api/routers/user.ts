@@ -8,6 +8,11 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { env } from "@/env.js";
+import { TRPCError } from "@trpc/server";
+import {
+  confirmEmailVerification,
+  requestEmailVerification,
+} from "@/lib/email-verification";
 
 export const userRouter = createTRPCRouter({
   updateName: protectedProcedure
@@ -74,6 +79,8 @@ export const userRouter = createTRPCRouter({
         },
       });
 
+      let isEmailVerified = false;
+
       // Handle invitation token if provided
       if (invitationToken) {
         const invitation = await ctx.db.eventShareInvitation.findUnique({
@@ -93,6 +100,13 @@ export const userRouter = createTRPCRouter({
             data: { recipientId: newUser.id },
           });
 
+          // The token was mailed to this address, so holding it proves ownership
+          await ctx.db.user.update({
+            where: { id: newUser.id },
+            data: { emailVerified: new Date() },
+          });
+          isEmailVerified = true;
+
           // Delete the invitation token
           await ctx.db.eventShareInvitation.delete({
             where: { id: invitation.id },
@@ -100,7 +114,48 @@ export const userRouter = createTRPCRouter({
         }
       }
 
-      return newUser;
+      if (!isEmailVerified) {
+        // A failed email must not fail the sign-up; it can be sent again later
+        await requestEmailVerification(ctx.db, email);
+      }
+
+      // Never return the user row: it holds the password hash
+      return { success: true };
+    }),
+
+  sendVerificationEmail: protectedProcedure.mutation(async ({ ctx }) => {
+    const user = await ctx.db.user.findUnique({
+      where: { id: ctx.session.user.id },
+      select: { email: true, emailVerified: true },
+    });
+    if (!user?.email || user.emailVerified) return { success: true };
+
+    const { sent, reason } = await requestEmailVerification(ctx.db, user.email);
+    if (!sent) {
+      throw reason === "cooldown"
+        ? new TRPCError({
+            code: "TOO_MANY_REQUESTS",
+            message: "Email vừa được gửi. Vui lòng thử lại sau một phút.",
+          })
+        : new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Không gửi được email xác minh. Vui lòng thử lại.",
+          });
+    }
+    return { success: true };
+  }),
+
+  verifyEmail: publicProcedure
+    .input(z.object({ token: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      if (!(await confirmEmailVerification(ctx.db, input.token))) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            "Đường dẫn không hợp lệ hoặc đã hết hạn. Hãy yêu cầu gửi lại trong trang Tài khoản.",
+        });
+      }
+      return { success: true };
     }),
 
   getUser: protectedProcedure.query(async ({ ctx }) => {
@@ -236,6 +291,8 @@ export const userRouter = createTRPCRouter({
         where: { id: user.id },
         data: {
           password: hashedPassword,
+          // The reset link was opened from this mailbox
+          emailVerified: user.emailVerified ?? new Date(),
           reset_password_token: null,
           reset_password_expires: null,
         },

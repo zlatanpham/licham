@@ -2,6 +2,7 @@ import { Resend } from "resend";
 import { env } from "@/env.js";
 import * as React from "react";
 import { ResetPasswordEmail } from "@/components/emails/reset-password-email";
+import { VerifyEmail } from "@/components/emails/verify-email";
 import { ShareInvitationSignupEmail } from "@/components/emails/share-invitation-signup-email";
 import { ShareInvitationNotificationEmail } from "@/components/emails/share-invitation-notification-email";
 import { ShareAcceptedEmail } from "@/components/emails/share-accepted-email";
@@ -38,6 +39,29 @@ export async function sendPasswordResetEmail(
     }
     console.error("Error in sendPasswordResetEmail:", error);
     return { success: false, error: errorMessage };
+  }
+}
+
+export async function sendVerificationEmail(to: string, verifyLink: string) {
+  try {
+    const { error } = await resend.emails.send({
+      from: env.EMAIL_FROM ?? "noreply@example.com",
+      to: [to],
+      subject: "Xác minh email của bạn",
+      react: React.createElement(VerifyEmail, { verifyLink }),
+    });
+
+    if (error) {
+      console.error("Error sending verification email:", error);
+      return { success: false, error: error.message };
+    }
+    return { success: true };
+  } catch (error: unknown) {
+    console.error("Error in sendVerificationEmail:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown error",
+    };
   }
 }
 

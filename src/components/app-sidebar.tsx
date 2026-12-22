@@ -28,7 +28,7 @@ const data = {
     },
     {
       title: "Lịch âm",
-      url: "/calendar",
+      url: "/",
       icon: Calendar,
     },
     {

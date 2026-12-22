@@ -12,6 +12,7 @@ import { ResetPasswordDialog } from "./_components/reset-password-dialog";
 import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { NotificationSettings } from "@/components/notifications/notification-settings";
 import { api } from "@/trpc/react";
+import { VerifyEmailNotice } from "@/components/verify-email-notice";
 import AccountPageSkeleton from "./_components/page-skeleton";
 
 export default function AccountPage() {
@@ -61,6 +62,8 @@ export default function AccountPage() {
               </div>
             </CardContent>
           </Card>
+
+          <VerifyEmailNotice />
 
           <div className="grid gap-6">
             <div className="grid gap-2">

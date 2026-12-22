@@ -78,7 +78,9 @@ export function UpcomingImportantDates() {
     },
   );
   const thirtyDaysFromNow = useMemo(() => {
+    // Start of today, so that today's events are included
     const now = new Date();
+    now.setHours(0, 0, 0, 0);
     const future = new Date(now);
     future.setDate(future.getDate() + 30);
     return { start: now, end: future };
@@ -196,11 +198,7 @@ export function UpcomingImportantDates() {
             </div>
             <div className="space-y-2">
               {allUpcomingEvents.slice(0, 5).map((event) => {
-                const daysUntil = Math.ceil(
-                  (new Date(event.gregorianDate).getTime() -
-                    new Date().getTime()) /
-                    (1000 * 60 * 60 * 24),
-                );
+                const daysUntil = daysUntilVietnam(event.gregorianDate);
                 const isShared = event.isShared;
                 const eventType = (event as { eventType?: string }).eventType;
                 const isAncestorWorship = eventType === "ancestor_worship";
@@ -331,6 +329,7 @@ export function UpcomingImportantDates() {
                       <p className="truncate text-sm font-medium text-slate-900 sm:text-base">
                         {lunarDate.type === "mong1" ? "Mồng 1" : "Rằm"}{" "}
                         {lunarDate.lunarInfo.monthName}
+                        {lunarDate.lunarInfo.isLeapMonth && " nhuận"}
                       </p>
                       <p className="text-xs text-slate-500 sm:text-sm">
                         {lunarDate.formattedDate}

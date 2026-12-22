@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
-import { lunarToGregorian } from "@/lib/lunar-calendar";
+import { gregorianToLunar } from "@/lib/lunar-calendar";
+import { occurrencesBetween } from "@/lib/event-occurrences";
 
 /**
  * Generate iCalendar (ICS) format content
@@ -74,38 +75,33 @@ export const calendarExportRouter = createTRPCRouter({
         eventType: "lunar" | "personal" | "shared";
       }> = [];
 
+      const yearStart = new Date(input.year, 0, 1);
+      const yearEnd = new Date(input.year, 11, 31);
+
       // Get lunar calendar events (important dates like Mồng 1, Rằm)
       if (input.includeLunarEvents) {
-        // Add traditional Vietnamese lunar calendar important dates
-        for (let month = 1; month <= 12; month++) {
-          try {
-            // Mồng 1 (1st day) - New Moon
-            const mong1Date = lunarToGregorian(input.year, month, 1);
-            if (mong1Date.getFullYear() === input.year) {
-              events.push({
-                id: `lunar-mong1-${input.year}-${month}`,
-                title: `Mồng 1 tháng ${month} âm lịch`,
-                description: `Ngày đầu tháng âm lịch - Mồng một tháng ${month} năm ${input.year}`,
-                date: mong1Date,
-                eventType: "lunar",
-              });
-            }
+        // Walk the Gregorian year so that it also covers the last months of the
+        // previous lunar year and any leap month
+        for (
+          let date = yearStart;
+          date <= yearEnd;
+          date = new Date(input.year, date.getMonth(), date.getDate() + 1)
+        ) {
+          const lunar = gregorianToLunar(date);
+          if (lunar.day !== 1 && lunar.day !== 15) continue;
 
-            // Rằm (15th day) - Full Moon
-            const ramDate = lunarToGregorian(input.year, month, 15);
-            if (ramDate.getFullYear() === input.year) {
-              events.push({
-                id: `lunar-ram-${input.year}-${month}`,
-                title: `Rằm tháng ${month} âm lịch`,
-                description: `Ngày rằm tháng âm lịch - Rằm tháng ${month} năm ${input.year}`,
-                date: ramDate,
-                eventType: "lunar",
-              });
-            }
-          } catch {
-            // Skip invalid dates
-            continue;
-          }
+          const isMong1 = lunar.day === 1;
+          const month = `${lunar.month}${lunar.isLeapMonth ? " nhuận" : ""}`;
+          const uid = `${lunar.year}-${lunar.month}${lunar.isLeapMonth ? "-leap" : ""}`;
+          events.push({
+            id: `lunar-${isMong1 ? "mong1" : "ram"}-${uid}`,
+            title: `${isMong1 ? "Mồng 1" : "Rằm"} tháng ${month} âm lịch`,
+            description: isMong1
+              ? `Ngày đầu tháng âm lịch - Mồng một tháng ${month} năm ${lunar.year}`
+              : `Ngày rằm tháng âm lịch - Rằm tháng ${month} năm ${lunar.year}`,
+            date,
+            eventType: "lunar",
+          });
         }
       }
 
@@ -130,107 +126,39 @@ export const calendarExportRouter = createTRPCRouter({
 
         // Process LunarEvent entries
         for (const event of lunarEvents) {
-          try {
-            if (event.isRecurring) {
-              // Try both current year and previous year to handle late lunar months
-              // (lunar month 11/12 can fall in the next gregorian year)
-              for (const lunarYear of [input.year, input.year - 1]) {
-                try {
-                  const gregorianDate = lunarToGregorian(
-                    lunarYear,
-                    event.lunarMonth,
-                    event.lunarDay,
-                  );
-
-                  if (gregorianDate.getFullYear() === input.year) {
-                    events.push({
-                      id: `lunar-event-${event.id}-${lunarYear}`,
-                      title: event.title,
-                      description: event.description,
-                      date: gregorianDate,
-                      eventType: "personal",
-                    });
-                    break; // Found the occurrence for this year
-                  }
-                } catch {
-                  // Skip invalid dates for this lunar year
-                  continue;
-                }
-              }
-            } else {
-              // For non-recurring events, only add if it's for the specified year
-              if (event.lunarYear === input.year) {
-                const gregorianDate = lunarToGregorian(
-                  event.lunarYear,
-                  event.lunarMonth,
-                  event.lunarDay,
-                );
-
-                events.push({
-                  id: `lunar-event-${event.id}`,
-                  title: event.title,
-                  description: event.description,
-                  date: gregorianDate,
-                  eventType: "personal",
-                });
-              }
-            }
-          } catch {
-            // Skip invalid dates
-            continue;
+          for (const { date, lunarYear } of occurrencesBetween(
+            event,
+            yearStart,
+            yearEnd,
+          )) {
+            events.push({
+              id: event.isRecurring
+                ? `lunar-event-${event.id}-${lunarYear}`
+                : `lunar-event-${event.id}`,
+              title: event.title,
+              description: event.description,
+              date,
+              eventType: "personal",
+            });
           }
         }
 
         // Process VietnameseLunarEvent entries
         for (const event of vietnameseLunarEvents) {
-          try {
-            if (event.isRecurring) {
-              // Try both current year and previous year to handle late lunar months
-              // (lunar month 11/12 can fall in the next gregorian year)
-              for (const lunarYear of [input.year, input.year - 1]) {
-                try {
-                  const gregorianDate = lunarToGregorian(
-                    lunarYear,
-                    event.lunarMonth,
-                    event.lunarDay,
-                  );
-
-                  if (gregorianDate.getFullYear() === input.year) {
-                    events.push({
-                      id: `vietnamese-event-${event.id}-${lunarYear}`,
-                      title: event.title,
-                      description: event.description,
-                      date: gregorianDate,
-                      eventType: "personal",
-                    });
-                    break; // Found the occurrence for this year
-                  }
-                } catch {
-                  // Skip invalid dates for this lunar year
-                  continue;
-                }
-              }
-            } else {
-              // For non-recurring events, only add if it's for the specified year
-              if (event.lunarYear === input.year) {
-                const gregorianDate = lunarToGregorian(
-                  event.lunarYear,
-                  event.lunarMonth,
-                  event.lunarDay,
-                );
-
-                events.push({
-                  id: `vietnamese-event-${event.id}`,
-                  title: event.title,
-                  description: event.description,
-                  date: gregorianDate,
-                  eventType: "personal",
-                });
-              }
-            }
-          } catch {
-            // Skip invalid dates
-            continue;
+          for (const { date, lunarYear } of occurrencesBetween(
+            event,
+            yearStart,
+            yearEnd,
+          )) {
+            events.push({
+              id: event.isRecurring
+                ? `vietnamese-event-${event.id}-${lunarYear}`
+                : `vietnamese-event-${event.id}`,
+              title: event.title,
+              description: event.description,
+              date,
+              eventType: "personal",
+            });
           }
         }
       }
@@ -281,55 +209,20 @@ export const calendarExportRouter = createTRPCRouter({
 
           // Process shared LunarEvent entries
           for (const event of sharedLunarEvents) {
-            const sharerName = ownerMap.get(event.userId) ?? "Unknown";
-
-            try {
-              if (event.isRecurring) {
-                // Try both current year and previous year to handle late lunar months
-                // (lunar month 11/12 can fall in the next gregorian year)
-                for (const lunarYear of [input.year, input.year - 1]) {
-                  try {
-                    const gregorianDate = lunarToGregorian(
-                      lunarYear,
-                      event.lunarMonth,
-                      event.lunarDay,
-                    );
-
-                    if (gregorianDate.getFullYear() === input.year) {
-                      events.push({
-                        id: `shared-${event.id}-${lunarYear}`,
-                        title: `${event.title} [from ${sharerName}]`,
-                        description: event.description,
-                        date: gregorianDate,
-                        eventType: "shared",
-                      });
-                      break; // Found the occurrence for this year, no need to check other lunar years
-                    }
-                  } catch {
-                    // Skip invalid dates for this lunar year
-                    continue;
-                  }
-                }
-              } else {
-                if (event.lunarYear === input.year) {
-                  const gregorianDate = lunarToGregorian(
-                    event.lunarYear,
-                    event.lunarMonth,
-                    event.lunarDay,
-                  );
-
-                  events.push({
-                    id: `shared-${event.id}`,
-                    title: `${event.title} [from ${sharerName}]`,
-                    description: event.description,
-                    date: gregorianDate,
-                    eventType: "shared",
-                  });
-                }
-              }
-            } catch {
-              // Skip invalid dates
-              continue;
+            for (const { date, lunarYear } of occurrencesBetween(
+              event,
+              yearStart,
+              yearEnd,
+            )) {
+              events.push({
+                id: event.isRecurring
+                  ? `shared-${event.id}-${lunarYear}`
+                  : `shared-${event.id}`,
+                title: `${event.title} [from ${ownerMap.get(event.userId) ?? "Unknown"}]`,
+                description: event.description,
+                date,
+                eventType: "shared",
+              });
             }
           }
         }

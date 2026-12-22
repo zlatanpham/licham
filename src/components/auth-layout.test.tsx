@@ -33,9 +33,7 @@ describe("AuthLayout", () => {
     expect(screen.getByText("Lịch âm")).toBeInTheDocument();
 
     // Check if the description is rendered
-    expect(
-      screen.getByText("Hệ thống lịch âm truyền thống Việt Nam"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Lịch âm truyền thống")).toBeInTheDocument();
 
     // Check if the logo link points to home
     const logoLink = screen.getByRole("link", { name: /lịch âm/i });
@@ -66,10 +64,10 @@ describe("AuthLayout", () => {
     expect(mainContainer).toHaveClass(
       "min-h-screen",
       "bg-gradient-to-br",
-      "from-slate-50",
-      "to-slate-100",
-      "dark:from-slate-950",
-      "dark:to-slate-900",
+      "from-slate-50/50",
+      "to-slate-100/50",
+      "dark:from-slate-950/50",
+      "dark:to-slate-900/50",
     );
 
     // Check if the flex container has proper centering classes
@@ -84,8 +82,8 @@ describe("AuthLayout", () => {
     );
 
     // Check if the content wrapper has max width
-    const contentWrapper = container.querySelector(".w-full.max-w-md");
-    expect(contentWrapper).toHaveClass("w-full", "max-w-md");
+    const contentWrapper = container.querySelector(".w-full.max-w-sm");
+    expect(contentWrapper).toHaveClass("w-full", "max-w-sm");
   });
 
   it("has proper responsive padding", () => {
@@ -110,16 +108,16 @@ describe("AuthLayout", () => {
     const iconContainer = screen
       .getByText("Lịch âm")
       .closest("a")
-      ?.querySelector(".bg-primary");
+      ?.querySelector(".text-primary-foreground");
     expect(iconContainer).toBeInTheDocument();
     expect(iconContainer).toHaveClass(
-      "bg-primary",
+      "bg-primary/80",
       "text-primary-foreground",
       "flex",
       "size-10",
       "items-center",
       "justify-center",
-      "rounded-lg",
+      "rounded-md",
     );
   });
 });

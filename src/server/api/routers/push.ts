@@ -22,11 +22,11 @@ export const pushRouter = createTRPCRouter({
       const userId = ctx.session.user.id;
 
       try {
-        // Upsert subscription (create or update)
+        // One row per device. A browser that switches account moves with it.
         await ctx.db.pushSubscription.upsert({
-          where: { userId },
+          where: { endpoint: input.endpoint },
           update: {
-            endpoint: input.endpoint,
+            userId,
             p256dh: input.p256dh,
             auth: input.auth,
             updatedAt: new Date(),
@@ -68,40 +68,48 @@ export const pushRouter = createTRPCRouter({
     }),
 
   /**
-   * Unsubscribe from push notifications
+   * Unsubscribe one device, or every device when no endpoint is given
    */
-  unsubscribe: protectedProcedure.mutation(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
+  unsubscribe: protectedProcedure
+    .input(z.object({ endpoint: z.string().optional() }).optional())
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
 
-    try {
-      await ctx.db.pushSubscription.deleteMany({
-        where: { userId },
-      });
+      try {
+        await ctx.db.pushSubscription.deleteMany({
+          where: { userId, endpoint: input?.endpoint },
+        });
 
-      // Disable notifications but keep preferences
-      await ctx.db.notificationPreference.updateMany({
-        where: { userId },
-        data: { enabled: false },
-      });
+        // Disable notifications once no device is left, but keep preferences
+        const remaining = await ctx.db.pushSubscription.count({
+          where: { userId },
+        });
+        if (remaining === 0) {
+          await ctx.db.notificationPreference.updateMany({
+            where: { userId },
+            data: { enabled: false },
+          });
+        }
 
-      return { success: true };
-    } catch (error) {
-      console.error("Error unsubscribing from push notifications:", error);
-      throw new TRPCError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "Failed to unsubscribe from push notifications",
-      });
-    }
-  }),
+        return { success: true };
+      } catch (error) {
+        console.error("Error unsubscribing from push notifications:", error);
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to unsubscribe from push notifications",
+        });
+      }
+    }),
 
   /**
-   * Get subscription status
+   * Get subscription status, with the endpoints so a device can find itself
    */
   getStatus: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
-    const subscription = await ctx.db.pushSubscription.findUnique({
+    const subscriptions = await ctx.db.pushSubscription.findMany({
       where: { userId },
+      select: { endpoint: true },
     });
 
     const preferences = await ctx.db.notificationPreference.findUnique({
@@ -109,7 +117,8 @@ export const pushRouter = createTRPCRouter({
     });
 
     return {
-      isSubscribed: !!subscription,
+      isSubscribed: subscriptions.length > 0,
+      endpoints: subscriptions.map((s) => s.endpoint),
       preferences: preferences
         ? {
             enabled: preferences.enabled,

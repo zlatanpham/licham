@@ -15,6 +15,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  EMPTY_LUNAR_DATE,
+  LunarDateFields,
+  ReminderFields,
+  parseLunarDate,
+} from "@/components/lunar/lunar-date-fields";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 
@@ -28,8 +34,10 @@ interface EditEventDialogProps {
     lunarYear: number;
     lunarMonth: number;
     lunarDay: number;
+    isLeapMonth: boolean;
     isRecurring: boolean;
     reminderDays: number;
+    remindOnDay: boolean;
     eventType?: string;
     ancestorName?: string | null;
     ancestorPrecall?: string | null;
@@ -43,9 +51,8 @@ export function EditEventDialog({
 }: EditEventDialogProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [lunarYear, setLunarYear] = useState("");
-  const [lunarMonth, setLunarMonth] = useState("");
-  const [lunarDay, setLunarDay] = useState("");
+  const [lunarDate, setLunarDate] = useState(EMPTY_LUNAR_DATE);
+  const [remindOnDay, setRemindOnDay] = useState(true);
   const [isRecurring, setIsRecurring] = useState(false);
   const [reminderDays, setReminderDays] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -83,9 +90,8 @@ export function EditEventDialog({
     if (isMountedRef.current) {
       setTitle("");
       setDescription("");
-      setLunarYear("");
-      setLunarMonth("");
-      setLunarDay("");
+      setLunarDate(EMPTY_LUNAR_DATE);
+      setRemindOnDay(true);
       setIsRecurring(false);
       setReminderDays("");
       setEventType("general");
@@ -101,9 +107,13 @@ export function EditEventDialog({
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setTitle(event.title);
         setDescription(event.description ?? "");
-        setLunarYear(event.lunarYear.toString());
-        setLunarMonth(event.lunarMonth.toString());
-        setLunarDay(event.lunarDay.toString());
+        setLunarDate({
+          year: event.lunarYear.toString(),
+          month: event.lunarMonth.toString(),
+          day: event.lunarDay.toString(),
+          isLeapMonth: event.isLeapMonth,
+        });
+        setRemindOnDay(event.remindOnDay);
         setIsRecurring(event.isRecurring);
         setReminderDays(event.reminderDays.toString());
         setEventType(
@@ -120,7 +130,7 @@ export function EditEventDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!event || !title.trim() || !lunarYear || !lunarMonth || !lunarDay) {
+    if (!event || !title.trim()) {
       toast.error("Vui lòng điền đầy đủ thông tin bắt buộc");
       return;
     }
@@ -134,24 +144,14 @@ export function EditEventDialog({
       return;
     }
 
-    const year = parseInt(lunarYear);
-    const month = parseInt(lunarMonth);
-    const day = parseInt(lunarDay);
-    const reminder = parseInt(reminderDays) || 3;
-
-    if (
-      year < 1900 ||
-      year > 2100 ||
-      month < 1 ||
-      month > 12 ||
-      day < 1 ||
-      day > 30
-    ) {
-      toast.error("Năm, tháng và ngày âm lịch không hợp lệ");
+    const date = parseLunarDate(lunarDate);
+    if (!date) {
+      toast.error("Ngày âm lịch không hợp lệ");
       return;
     }
 
-    if (reminder < 1 || reminder > 30) {
+    const reminder = Number(reminderDays || 3);
+    if (!Number.isInteger(reminder) || reminder < 1 || reminder > 30) {
       toast.error("Số ngày nhắc nhở phải từ 1 đến 30");
       return;
     }
@@ -164,11 +164,10 @@ export function EditEventDialog({
         id: event.id,
         title: title.trim(),
         description: description.trim() || undefined,
-        lunarYear: year,
-        lunarMonth: month,
-        lunarDay: day,
+        ...date,
         isRecurring,
         reminderDays: reminder,
+        remindOnDay,
         eventType,
         ancestorName:
           eventType === "ancestor_worship" ? ancestorName.trim() : null,
@@ -190,7 +189,7 @@ export function EditEventDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Chỉnh sửa sự kiện</DialogTitle>
           <DialogDescription>
@@ -276,61 +275,11 @@ export function EditEventDialog({
             </>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="edit-lunarYear">Năm âm lịch *</Label>
-            <Input
-              id="edit-lunarYear"
-              type="number"
-              min="1900"
-              max="2100"
-              placeholder={`Ví dụ: ${new Date().getFullYear()}`}
-              value={lunarYear}
-              onChange={(e) => setLunarYear(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-lunarMonth">Tháng âm lịch *</Label>
-              <Input
-                id="edit-lunarMonth"
-                type="number"
-                min="1"
-                max="12"
-                placeholder="1-12"
-                value={lunarMonth}
-                onChange={(e) => setLunarMonth(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-lunarDay">Ngày âm lịch *</Label>
-              <Input
-                id="edit-lunarDay"
-                type="number"
-                min="1"
-                max="30"
-                placeholder="1-30"
-                value={lunarDay}
-                onChange={(e) => setLunarDay(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="edit-reminderDays">Nhắc nhở trước (ngày)</Label>
-            <Input
-              id="edit-reminderDays"
-              type="number"
-              min="1"
-              max="30"
-              placeholder="3"
-              value={reminderDays}
-              onChange={(e) => setReminderDays(e.target.value)}
-            />
-          </div>
+          <LunarDateFields
+            value={lunarDate}
+            onChange={setLunarDate}
+            isRecurring={isRecurring}
+          />
 
           <div className="flex items-center space-x-2">
             <Switch
@@ -340,6 +289,13 @@ export function EditEventDialog({
             />
             <Label htmlFor="edit-recurring">Lặp lại hàng năm</Label>
           </div>
+
+          <ReminderFields
+            reminderDays={reminderDays}
+            onReminderDaysChange={setReminderDays}
+            remindOnDay={remindOnDay}
+            onRemindOnDayChange={setRemindOnDay}
+          />
 
           <DialogFooter>
             <Button

@@ -12,9 +12,9 @@ import { vietnameseText } from "@/lib/vietnamese-localization";
 import {
   generateVietnameseCalendarMonth,
   getVietnameseCanChiYear,
-  lunarToGregorian,
   type VietnameseCalendarDay,
 } from "@/lib/lunar-calendar";
+import { dayKey, occurrencesBetween } from "@/lib/event-occurrences";
 import {
   DateDetailDialog,
   type CalendarDayFromAPI,
@@ -90,91 +90,19 @@ export function CalendarGrid({
       })) as CalendarDayWithEvents[];
     }
 
-    // Get start and end of the month to filter events
-    const startOfMonth = new Date(year, month, 1);
-    const endOfMonth = new Date(year, month + 1, 0, 23, 59, 59, 999);
-
-    // Convert lunar events to gregorian dates and filter for this month
-    const lunarEventsForMonth: Array<{
-      id: string;
-      title: string;
-      date: Date;
-      eventType?: string;
-      ancestorName?: string | null;
-      ancestorPrecall?: string | null;
-    }> = [];
-
-    for (const lunarEvent of userEvents) {
-      try {
-        if (lunarEvent.isRecurring) {
-          // For recurring events, check both current year and previous year
-          // because lunar months can span across Gregorian years
-          const yearsToCheck = [year - 1, year, year + 1];
-
-          for (const eventYear of yearsToCheck) {
-            try {
-              const gregorianDate = lunarToGregorian(
-                eventYear,
-                lunarEvent.lunarMonth,
-                lunarEvent.lunarDay,
-              );
-
-              // Check if the event falls within the current month
-              if (
-                gregorianDate >= startOfMonth &&
-                gregorianDate <= endOfMonth
-              ) {
-                // Avoid duplicates by checking if we already added this event for this date
-                const existingEvent = lunarEventsForMonth.find(
-                  (e) =>
-                    e.id === lunarEvent.id &&
-                    e.date.toDateString() === gregorianDate.toDateString(),
-                );
-
-                if (!existingEvent) {
-                  lunarEventsForMonth.push({
-                    id: lunarEvent.id,
-                    title: lunarEvent.title,
-                    date: gregorianDate,
-                    eventType: lunarEvent.eventType,
-                    ancestorName: lunarEvent.ancestorName,
-                    ancestorPrecall: lunarEvent.ancestorPrecall,
-                  });
-                }
-              }
-            } catch {
-              // Skip invalid dates for this year
-              continue;
-            }
-          }
-        } else {
-          // For non-recurring events, only check the specific year
-          const gregorianDate = lunarToGregorian(
-            lunarEvent.lunarYear,
-            lunarEvent.lunarMonth,
-            lunarEvent.lunarDay,
-          );
-
-          // Check if the event falls within the current month
-          if (gregorianDate >= startOfMonth && gregorianDate <= endOfMonth) {
-            lunarEventsForMonth.push({
-              id: lunarEvent.id,
-              title: lunarEvent.title,
-              date: gregorianDate,
-              eventType: lunarEvent.eventType,
-              ancestorName: lunarEvent.ancestorName,
-              ancestorPrecall: lunarEvent.ancestorPrecall,
-            });
-          }
-        }
-      } catch {
-        // Skip invalid lunar dates
-        continue;
-      }
-    }
-
-    // Sort events by date
-    lunarEventsForMonth.sort((a, b) => a.date.getTime() - b.date.getTime());
+    // Cover every day on the grid, including those of the adjacent months
+    const firstDay = calendarData.days[0]!.gregorianDate;
+    const lastDay = calendarData.days.at(-1)!.gregorianDate;
+    const lunarEventsForMonth = userEvents.flatMap((event) =>
+      occurrencesBetween(event, firstDay, lastDay).map(({ date }) => ({
+        id: event.id,
+        title: event.title,
+        date,
+        eventType: event.eventType,
+        ancestorName: event.ancestorName,
+        ancestorPrecall: event.ancestorPrecall,
+      })),
+    );
 
     // Merge events into calendar days
     return calendarData.days.map((day) => {
@@ -188,18 +116,18 @@ export function CalendarGrid({
         events: dayEvents.length > 0 ? dayEvents : undefined,
       };
     });
-  }, [calendarData.days, userEvents, year, month]);
+  }, [calendarData.days, userEvents]);
 
   // Group shared events by date
   const sharedEventsByDate = useMemo(() => {
     const map = new Map<string, typeof sharedEventsData>();
     if (sharedEventsData) {
       for (const event of sharedEventsData) {
-        const dateKey = event.gregorianDate.toISOString().split("T")[0];
-        if (!map.has(dateKey!)) {
-          map.set(dateKey!, []);
+        const dateKey = dayKey(event.gregorianDate);
+        if (!map.has(dateKey)) {
+          map.set(dateKey, []);
         }
-        map.get(dateKey!)!.push(event);
+        map.get(dateKey)!.push(event);
       }
     }
     return map;
@@ -382,6 +310,7 @@ export function CalendarGrid({
                 {day.lunarDate.day === 1 && (
                   <div className="text-primary text-[10px] font-medium sm:text-xs">
                     {day.lunarDate.monthName}
+                    {day.lunarDate.isLeapMonth && " nhuận"}
                   </div>
                 )}
                 {day.vietnameseHoliday && (
@@ -426,9 +355,8 @@ export function CalendarGrid({
               {/* Shared Events (if enabled) */}
               {showSharedEvents &&
                 (() => {
-                  const dateKey = day.gregorianDate.toISOString().split("T")[0];
-                  const daySharedEvents =
-                    sharedEventsByDate.get(dateKey!) || [];
+                  const dateKey = dayKey(day.gregorianDate);
+                  const daySharedEvents = sharedEventsByDate.get(dateKey) || [];
                   if (daySharedEvents.length === 0) return null;
                   return (
                     <div className="mt-1 space-y-0.5 sm:mt-2 sm:space-y-1">

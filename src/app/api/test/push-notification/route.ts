@@ -66,8 +66,9 @@ export async function GET(request: Request) {
 
     if (targetUserId) {
       // Get specific user's subscription
-      subscription = await db.pushSubscription.findUnique({
+      subscription = await db.pushSubscription.findFirst({
         where: { userId: targetUserId },
+        orderBy: { updatedAt: "desc" },
       });
       userId = targetUserId;
 

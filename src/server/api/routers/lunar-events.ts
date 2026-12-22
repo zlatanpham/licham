@@ -1,11 +1,47 @@
 import { z } from "zod";
 import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
 import {
-  lunarToGregorian,
   gregorianToLunar,
   isValidLunarDate,
   formatLunarDate,
 } from "@/lib/lunar-calendar";
+import {
+  fromWireRange,
+  occurrenceInLunarYear,
+  occurrencesBetween,
+  toWireDate,
+  vietnamToday,
+  type LunarEventDate,
+} from "@/lib/event-occurrences";
+
+/** The date an event was saved with, ready to send to the client. */
+function describeSavedDate(event: LunarEventDate) {
+  const date = occurrenceInLunarYear(event, event.lunarYear);
+  return {
+    gregorianDate: date && toWireDate(date),
+    lunarDateFormatted: date
+      ? formatLunarDate(gregorianToLunar(date))
+      : `Âm lịch năm ${event.lunarYear} tháng ${event.lunarMonth} ngày ${event.lunarDay}`,
+  };
+}
+
+/** Every occurrence of the events in a day range, soonest first. */
+function expandOccurrences<T extends LunarEventDate>(
+  events: T[],
+  from: Date,
+  to: Date,
+) {
+  return events
+    .flatMap((event) =>
+      occurrencesBetween(event, from, to).map(({ date, lunarYear }) => ({
+        ...event,
+        gregorianDate: toWireDate(date),
+        lunarDateFormatted: formatLunarDate(gregorianToLunar(date)),
+        isRecurringInstance: lunarYear !== event.lunarYear,
+      })),
+    )
+    .sort((a, b) => a.gregorianDate.getTime() - b.gregorianDate.getTime());
+}
 
 export const lunarEventsRouter = createTRPCRouter({
   /**
@@ -22,8 +58,10 @@ export const lunarEventsRouter = createTRPCRouter({
         lunarYear: z.number().min(1900).max(2100),
         lunarMonth: z.number().min(1).max(12),
         lunarDay: z.number().min(1).max(30),
+        isLeapMonth: z.boolean().default(false),
         isRecurring: z.boolean().default(false),
         reminderDays: z.number().min(1).max(30).default(3),
+        remindOnDay: z.boolean().default(true),
         eventType: z.enum(["general", "ancestor_worship"]).default("general"),
         ancestorName: z.string().max(255).optional(),
         ancestorPrecall: z.string().max(100).optional(),
@@ -34,9 +72,14 @@ export const lunarEventsRouter = createTRPCRouter({
 
       // Validate lunar date
       if (
-        !isValidLunarDate(input.lunarYear, input.lunarMonth, input.lunarDay)
+        !isValidLunarDate(
+          input.lunarYear,
+          input.lunarMonth,
+          input.lunarDay,
+          input.isLeapMonth,
+        )
       ) {
-        throw new Error("Invalid lunar date");
+        throw new Error("Ngày âm lịch không tồn tại");
       }
 
       // Validate ancestor worship fields
@@ -54,8 +97,10 @@ export const lunarEventsRouter = createTRPCRouter({
           lunarYear: input.lunarYear,
           lunarMonth: input.lunarMonth,
           lunarDay: input.lunarDay,
+          isLeapMonth: input.isLeapMonth,
           isRecurring: input.isRecurring,
           reminderDays: input.reminderDays,
+          remindOnDay: input.remindOnDay,
           eventType: input.eventType,
           ancestorName:
             input.eventType === "ancestor_worship" ? input.ancestorName : null,
@@ -85,8 +130,10 @@ export const lunarEventsRouter = createTRPCRouter({
         lunarYear: z.number().min(1900).max(2100).optional(),
         lunarMonth: z.number().min(1).max(12).optional(),
         lunarDay: z.number().min(1).max(30).optional(),
+        isLeapMonth: z.boolean().optional(),
         isRecurring: z.boolean().optional(),
         reminderDays: z.number().min(1).max(30).optional(),
+        remindOnDay: z.boolean().optional(),
         isActive: z.boolean().optional(),
         eventType: z.enum(["general", "ancestor_worship"]).optional(),
         ancestorName: z.string().max(255).optional().nullable(),
@@ -111,14 +158,21 @@ export const lunarEventsRouter = createTRPCRouter({
       const lunarMonth = updateData.lunarMonth ?? existingEvent.lunarMonth;
       const lunarDay = updateData.lunarDay ?? existingEvent.lunarDay;
 
+      const isLeapMonth = updateData.isLeapMonth ?? existingEvent.isLeapMonth;
+
+      // Only a changed date is validated, so an event saved before a rule change
+      // can still have its other fields edited.
+      const dateChanged =
+        lunarYear !== existingEvent.lunarYear ||
+        lunarMonth !== existingEvent.lunarMonth ||
+        lunarDay !== existingEvent.lunarDay ||
+        isLeapMonth !== existingEvent.isLeapMonth;
+
       if (
-        updateData.lunarYear ||
-        updateData.lunarMonth ||
-        updateData.lunarDay
+        dateChanged &&
+        !isValidLunarDate(lunarYear, lunarMonth, lunarDay, isLeapMonth)
       ) {
-        if (!isValidLunarDate(lunarYear, lunarMonth, lunarDay)) {
-          throw new Error("Invalid lunar date");
-        }
+        throw new Error("Ngày âm lịch không tồn tại");
       }
 
       // Validate ancestor worship fields
@@ -198,30 +252,10 @@ export const lunarEventsRouter = createTRPCRouter({
         ],
       });
 
-      return events.map((event) => {
-        let gregorianDate: Date | null = null;
-        let lunarDateFormatted = "";
-
-        try {
-          gregorianDate = lunarToGregorian(
-            event.lunarYear,
-            event.lunarMonth,
-            event.lunarDay,
-          );
-          const lunarInfo = gregorianToLunar(gregorianDate);
-          lunarDateFormatted = formatLunarDate(lunarInfo);
-        } catch (error) {
-          console.warn(`Error calculating dates for event ${event.id}:`, error);
-          // Fallback to simple format if conversion fails
-          lunarDateFormatted = `Âm lịch năm ${event.lunarYear} tháng ${event.lunarMonth} ngày ${event.lunarDay}`;
-        }
-
-        return {
-          ...event,
-          gregorianDate,
-          lunarDateFormatted,
-        };
-      });
+      return events.map((event) => ({
+        ...event,
+        ...describeSavedDate(event),
+      }));
     }),
 
   /**
@@ -266,97 +300,20 @@ export const lunarEventsRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const allUserEvents = await ctx.db.lunarEvent.findMany({
-        where: {
-          userId,
-          isActive: true,
-        },
+      const range = fromWireRange(input.startDate, input.endDate);
+      if (!range) return [];
+
+      const events = await ctx.db.lunarEvent.findMany({
+        where: { userId, isActive: true },
       });
 
-      const eventsInRange: Array<{
-        id: string;
-        title: string;
-        description: string | null;
-        lunarYear: number;
-        lunarMonth: number;
-        lunarDay: number;
-        isRecurring: boolean;
-        reminderDays: number;
-        gregorianDate: Date;
-        lunarDateFormatted: string;
-        isRecurringInstance?: boolean;
-      }> = [];
-
-      for (const event of allUserEvents) {
-        try {
-          if (event.isRecurring && input.includeRecurring) {
-            // For recurring events, calculate occurrences in the date range
-            const startYear = input.startDate.getFullYear();
-            const endYear = input.endDate.getFullYear();
-
-            for (let year = startYear - 1; year <= endYear; year++) {
-              try {
-                const gregorianDate = lunarToGregorian(
-                  year,
-                  event.lunarMonth,
-                  event.lunarDay,
-                );
-
-                if (
-                  gregorianDate >= input.startDate &&
-                  gregorianDate <= input.endDate
-                ) {
-                  const lunarInfo = gregorianToLunar(gregorianDate);
-
-                  eventsInRange.push({
-                    ...event,
-                    gregorianDate,
-                    lunarDateFormatted: formatLunarDate(lunarInfo),
-                    isRecurringInstance: year !== event.lunarYear,
-                  });
-                }
-              } catch {
-                // Skip invalid dates for this year
-                continue;
-              }
-            }
-          } else {
-            // For non-recurring events, just check the specific date
-            try {
-              const gregorianDate = lunarToGregorian(
-                event.lunarYear,
-                event.lunarMonth,
-                event.lunarDay,
-              );
-
-              if (
-                gregorianDate >= input.startDate &&
-                gregorianDate <= input.endDate
-              ) {
-                const lunarInfo = gregorianToLunar(gregorianDate);
-
-                eventsInRange.push({
-                  ...event,
-                  gregorianDate,
-                  lunarDateFormatted: formatLunarDate(lunarInfo),
-                });
-              }
-            } catch {
-              // Skip invalid dates
-              continue;
-            }
-          }
-        } catch (error) {
-          console.warn(`Error processing event ${event.id}:`, error);
-        }
-      }
-
-      // Sort by Gregorian date
-      eventsInRange.sort(
-        (a, b) => a.gregorianDate.getTime() - b.gregorianDate.getTime(),
+      return expandOccurrences(
+        input.includeRecurring
+          ? events
+          : events.map((event) => ({ ...event, isRecurring: false })),
+        range.from,
+        range.to,
       );
-
-      return eventsInRange;
     }),
 
   /**
@@ -370,96 +327,15 @@ export const lunarEventsRouter = createTRPCRouter({
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const startDate = new Date();
-      const endDate = new Date();
-      endDate.setDate(endDate.getDate() + input.days);
+      const from = vietnamToday();
+      const to = new Date(from);
+      to.setDate(to.getDate() + input.days);
 
-      // Reuse the logic from getByDateRange
-      const allUserEvents = await ctx.db.lunarEvent.findMany({
-        where: {
-          userId,
-          isActive: true,
-        },
+      const events = await ctx.db.lunarEvent.findMany({
+        where: { userId, isActive: true },
       });
 
-      const eventsInRange: Array<{
-        id: string;
-        title: string;
-        description: string | null;
-        lunarYear: number;
-        lunarMonth: number;
-        lunarDay: number;
-        isRecurring: boolean;
-        reminderDays: number;
-        gregorianDate: Date;
-        lunarDateFormatted: string;
-        isRecurringInstance?: boolean;
-      }> = [];
-
-      for (const event of allUserEvents) {
-        try {
-          if (event.isRecurring) {
-            // For recurring events, calculate occurrences in the date range
-            const startYear = startDate.getFullYear();
-            const endYear = endDate.getFullYear();
-
-            for (let year = startYear - 1; year <= endYear; year++) {
-              try {
-                const gregorianDate = lunarToGregorian(
-                  year,
-                  event.lunarMonth,
-                  event.lunarDay,
-                );
-
-                if (gregorianDate >= startDate && gregorianDate <= endDate) {
-                  const lunarInfo = gregorianToLunar(gregorianDate);
-
-                  eventsInRange.push({
-                    ...event,
-                    gregorianDate,
-                    lunarDateFormatted: formatLunarDate(lunarInfo),
-                    isRecurringInstance: year !== event.lunarYear,
-                  });
-                }
-              } catch {
-                // Skip invalid dates for this year
-                continue;
-              }
-            }
-          } else {
-            // For non-recurring events, just check the specific date
-            try {
-              const gregorianDate = lunarToGregorian(
-                event.lunarYear,
-                event.lunarMonth,
-                event.lunarDay,
-              );
-
-              if (gregorianDate >= startDate && gregorianDate <= endDate) {
-                const lunarInfo = gregorianToLunar(gregorianDate);
-
-                eventsInRange.push({
-                  ...event,
-                  gregorianDate,
-                  lunarDateFormatted: formatLunarDate(lunarInfo),
-                });
-              }
-            } catch {
-              // Skip invalid dates
-              continue;
-            }
-          }
-        } catch (error) {
-          console.warn(`Error processing event ${event.id}:`, error);
-        }
-      }
-
-      // Sort by Gregorian date
-      eventsInRange.sort(
-        (a, b) => a.gregorianDate.getTime() - b.gregorianDate.getTime(),
-      );
-
-      return eventsInRange;
+      return expandOccurrences(events, from, to);
     }),
 
   /**
@@ -478,26 +354,6 @@ export const lunarEventsRouter = createTRPCRouter({
         throw new Error("Event not found or access denied");
       }
 
-      // Calculate Gregorian date for this event
-      let gregorianDate: Date | null = null;
-      let lunarDateFormatted = "";
-
-      try {
-        gregorianDate = lunarToGregorian(
-          event.lunarYear,
-          event.lunarMonth,
-          event.lunarDay,
-        );
-        const lunarInfo = gregorianToLunar(gregorianDate);
-        lunarDateFormatted = formatLunarDate(lunarInfo);
-      } catch (error) {
-        console.warn(`Error calculating dates for event ${event.id}:`, error);
-      }
-
-      return {
-        ...event,
-        gregorianDate,
-        lunarDateFormatted,
-      };
+      return { ...event, ...describeSavedDate(event) };
     }),
 });

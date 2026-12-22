@@ -34,7 +34,7 @@ export async function GET(request: Request) {
             id: true,
             email: true,
             name: true,
-            pushSubscription: true,
+            pushSubscriptions: true,
           },
         },
       },
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
         totalPreferences: allPrefs.length,
         enabledUsers: allPrefs.filter((p) => p.enabled).length,
         usersWithPushSubscription: allPrefs.filter(
-          (p) => p.user.pushSubscription,
+          (p) => p.user.pushSubscriptions.length > 0,
         ).length,
         totalEvents: await db.lunarEvent.count(),
       },
@@ -72,10 +72,9 @@ export async function GET(request: Request) {
         personalEvents: p.personalEvents,
         sharedEvents: p.sharedEvents,
         systemEvents: p.systemEvents,
-        hasPushSubscription: !!p.user.pushSubscription,
-        pushSubscriptionEndpoint: p.user.pushSubscription?.endpoint
-          ? `${p.user.pushSubscription.endpoint.substring(0, 50)}...`
-          : null,
+        pushSubscriptionEndpoints: p.user.pushSubscriptions.map(
+          (s) => `${s.endpoint.substring(0, 50)}...`,
+        ),
       })),
       recentEvents: allEvents,
       recentLogs: recentLogs,

@@ -14,9 +14,68 @@ import {
   getZodiacAnimal,
   isValidLunarDate,
   getLunarMonthLength,
+  getLeapMonth,
+  getDayAlmanac,
   type LunarDate,
   type LunarCalendarEvent,
 } from "./lunar-calendar";
+
+const vnDate = (y: number, m: number, d: number) => {
+  const lunar = gregorianToLunar(new Date(y, m - 1, d));
+  return `${lunar.day}/${lunar.month}${lunar.isLeapMonth ? "n" : ""}/${lunar.year}`;
+};
+
+describe("Vietnamese calendar (UTC+7)", () => {
+  it.each([
+    // Years marked * differ from the Chinese calendar
+    [1968, 1, 29], // *
+    [1985, 1, 21], // *
+    [2007, 2, 17], // *
+    [2025, 1, 29],
+    [2026, 2, 17],
+    [2027, 2, 6],
+    [2030, 2, 2], // *
+  ])("puts Tết %i on the right day", (y, m, d) => {
+    expect(vnDate(y, m, d)).toBe(`1/1/${y}`);
+  });
+
+  it("knows leap months", () => {
+    expect([2023, 2025, 2026, 2028, 2033].map(getLeapMonth)).toEqual([
+      2,
+      6,
+      null,
+      5,
+      11,
+    ]);
+    expect(vnDate(2025, 7, 25)).toBe("1/6n/2025");
+  });
+
+  it("converts every day of 1950-2060 back to itself", () => {
+    const wrong: string[] = [];
+    for (
+      let day = new Date(1950, 0, 1);
+      day.getFullYear() <= 2060;
+      day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+    ) {
+      const l = gregorianToLunar(day);
+      const back = lunarToGregorian(l.year, l.month, l.day, l.isLeapMonth);
+      if (back.getTime() !== day.getTime()) wrong.push(day.toDateString());
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("gives Can Chi, solar term and auspicious hours", () => {
+    const tet2024 = new Date(2024, 1, 10);
+    expect(gregorianToLunar(tet2024)).toMatchObject({
+      zodiacYear: "Giáp Thìn",
+      zodiacMonth: "Bính Dần",
+      zodiacDay: "Giáp Thìn",
+    });
+    expect(getDayAlmanac(tet2024).solarTerm).toBe("Lập xuân");
+    expect(getDayAlmanac(tet2024).auspiciousHours).toHaveLength(6);
+    expect(getDayAlmanac(new Date(2026, 11, 22)).solarTerm).toBe("Đông chí");
+  });
+});
 
 describe("Lunar Calendar Utilities", () => {
   describe("gregorianToLunar", () => {
@@ -58,22 +117,22 @@ describe("Lunar Calendar Utilities", () => {
 
   describe("getLunarPhase", () => {
     it("should return correct phase for new moon", () => {
-      expect(getLunarPhase(1)).toBe("New Moon (Trăng non)");
+      expect(getLunarPhase(1)).toBe("Trăng non (Mồng 1)");
     });
 
     it("should return correct phase for full moon", () => {
-      expect(getLunarPhase(15)).toBe("Full Moon (Trăng tròn)");
+      expect(getLunarPhase(15)).toBe("Trăng tròn (Rằm)");
     });
 
     it("should return correct phase for dark moon", () => {
-      expect(getLunarPhase(30)).toBe("Dark Moon (Trăng tối)");
+      expect(getLunarPhase(30)).toBe("Trăng mới (Hạc)");
     });
 
     it("should return phases for intermediate days", () => {
-      expect(getLunarPhase(5)).toBe("Waxing Crescent (Trăng lưỡi liềm)");
-      expect(getLunarPhase(10)).toBe("Waxing Gibbous (Trăng xuồng)");
-      expect(getLunarPhase(20)).toBe("Waning Gibbous (Trăng khết)");
-      expect(getLunarPhase(25)).toBe("Waning Crescent (Trăng hạt)");
+      expect(getLunarPhase(5)).toBe("Trăng lưỡi liềm (Trăng tăng)");
+      expect(getLunarPhase(10)).toBe("Trăng mập dần (Trăng tăng giá)");
+      expect(getLunarPhase(20)).toBe("Trăng khuyết (Trăng giảm)");
+      expect(getLunarPhase(25)).toBe("Trăng tàn (Trăng giảm dần)");
     });
   });
 
@@ -152,9 +211,7 @@ describe("Lunar Calendar Utilities", () => {
       };
 
       const formatted = formatLunarDate(lunarDate);
-      expect(formatted).toContain("2025年");
-      expect(formatted).toContain("正月");
-      expect(formatted).toContain("初一");
+      expect(formatted).toBe("初一 正月 năm 2025");
     });
 
     it("should format leap month correctly", () => {
@@ -173,7 +230,7 @@ describe("Lunar Calendar Utilities", () => {
       };
 
       const formatted = formatLunarDate(lunarDate);
-      expect(formatted).toContain("閏");
+      expect(formatted).toBe("初一 六月 nhuận năm 2025");
     });
   });
 
@@ -235,9 +292,9 @@ describe("Lunar Calendar Utilities", () => {
 
   describe("getZodiacAnimal", () => {
     it("should return correct zodiac animals", () => {
-      expect(getZodiacAnimal(2024)).toBe("Thần"); // Dragon year
-      expect(getZodiacAnimal(2025)).toBe("Tỵ"); // Snake year
-      expect(getZodiacAnimal(2026)).toBe("Ngọ"); // Horse year
+      expect(getZodiacAnimal(2024)).toBe("Thìn (Rồng)"); // Dragon year
+      expect(getZodiacAnimal(2025)).toBe("Tỵ (Rắn)"); // Snake year
+      expect(getZodiacAnimal(2026)).toBe("Ngọ (Ngựa)"); // Horse year
     });
   });
 

@@ -56,7 +56,7 @@ export function NotificationSettings() {
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <Clock className="text-muted-foreground h-4 w-4" />
-            <Label className="font-medium">Thờii gian thông báo</Label>
+            <Label className="font-medium">Thời gian thông báo</Label>
           </div>
           <div className="bg-muted space-y-2 rounded-lg p-4">
             <div className="flex items-center gap-2">
@@ -113,7 +113,7 @@ export function NotificationSettings() {
                     Sự kiện được chia sẻ
                   </Label>
                   <p className="text-muted-foreground text-xs">
-                    Sự kiện từ ngườii khác chia sẻ với bạn
+                    Sự kiện từ người khác chia sẻ với bạn
                   </p>
                 </div>
               </div>

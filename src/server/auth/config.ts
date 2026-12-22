@@ -121,6 +121,21 @@ export const authConfig = {
     },
   },
   events: {
+    // Auth.js leaves emailVerified empty for OAuth sign-ups. The signIn callback
+    // only lets verified Google addresses through, so a match is proof enough.
+    async linkAccount({ user, account, profile }) {
+      if (
+        account.provider === "google" &&
+        user.id &&
+        user.email &&
+        user.email.toLowerCase() === profile.email?.toLowerCase()
+      ) {
+        await db.user.update({
+          where: { id: user.id },
+          data: { emailVerified: new Date() },
+        });
+      }
+    },
     async createUser({ user }: { user: User }) {
       if (!user.name || !user.id) return;
       // Convert user.name to hyphen case (kebab case)

@@ -30,6 +30,8 @@ import { useState, useMemo } from "react";
 import { PrayerPreviewDialog } from "@/components/prayers/prayer-preview-dialog";
 import { CreateEventDialog } from "@/components/lunar/create-event-dialog";
 import { api } from "@/trpc/react";
+import { dayKey } from "@/lib/event-occurrences";
+import { getDayAlmanac } from "@/lib/lunar-calendar";
 
 // Type for the calendar day from API (events can be undefined or simplified array)
 export interface CalendarDayFromAPI {
@@ -87,15 +89,17 @@ export function DateDetailDialog({
   // Filter shared events for this specific day
   const sharedEventsForDay = useMemo(() => {
     if (!sharedEventsData || !day) return [];
-    const dateKey = day.gregorianDate.toISOString().split("T")[0];
+    const dateKey = dayKey(day.gregorianDate);
     return sharedEventsData.filter(
-      (event) => event.gregorianDate.toISOString().split("T")[0] === dateKey,
+      (event) => dayKey(event.gregorianDate) === dateKey,
     );
   }, [sharedEventsData, day]);
 
   if (!day) {
     return null;
   }
+
+  const almanac = getDayAlmanac(day.gregorianDate);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -197,6 +201,19 @@ export function DateDetailDialog({
                   </span>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <div className="space-y-1.5 text-sm">
+            <div>
+              <span className="text-muted-foreground">Tiết khí: </span>
+              <span className="font-medium">{almanac.solarTerm}</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Giờ hoàng đạo: </span>
+              <span className="font-medium">
+                {almanac.auspiciousHours.join(", ")}
+              </span>
             </div>
           </div>
 
@@ -434,6 +451,7 @@ export function DateDetailDialog({
             year: day.lunarDate.year,
             month: day.lunarDate.month,
             day: day.lunarDate.day,
+            isLeapMonth: day.lunarDate.isLeapMonth,
           }}
           onEventCreated={() => onOpenChange(false)}
         />

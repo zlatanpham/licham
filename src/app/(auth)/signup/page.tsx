@@ -70,7 +70,9 @@ function SignUpForm() {
         );
         router.push("/sharing");
       } else {
-        toast.success("Tạo tài khoản thành công! Vui lòng đăng nhập.");
+        toast.success(
+          "Tạo tài khoản thành công! Hãy kiểm tra email để xác minh, rồi đăng nhập.",
+        );
         router.push("/login");
       }
     },

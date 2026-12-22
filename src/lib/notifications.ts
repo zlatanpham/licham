@@ -1,10 +1,16 @@
 import * as webpush from "web-push";
 import { db } from "@/server/db";
 import {
-  lunarToGregorian,
   gregorianToLunar,
   formatLunarDate,
+  getVietnameseHoliday,
 } from "@/lib/lunar-calendar";
+import {
+  daysBetween,
+  nextOccurrence,
+  vietnamToday,
+  type LunarEventDate,
+} from "@/lib/event-occurrences";
 import type { NotificationPreference } from "@prisma/client";
 
 // Initialize web-push with VAPID keys
@@ -67,6 +73,8 @@ export interface NotificationItem {
   eventId?: string;
   eventType: "personal" | "shared" | "system" | "ancestor";
   url: string;
+  /** Notifications sharing a tag replace each other on the device. */
+  tag: string;
 }
 
 /**
@@ -75,7 +83,7 @@ export interface NotificationItem {
 export async function sendPushNotification(
   subscription: webpush.PushSubscription,
   payload: PushNotificationPayload,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; expired?: boolean }> {
   if (!isWebPushInitialized) {
     return {
       success: false,
@@ -104,328 +112,186 @@ export async function sendPushNotification(
     return {
       success: false,
       error: error instanceof Error ? error.message : "Unknown error",
+      // The push service answers 404/410 once a device has unsubscribed
+      expired:
+        error instanceof webpush.WebPushError &&
+        (error.statusCode === 404 || error.statusCode === 410),
     };
   }
 }
 
+type ReminderEvent = LunarEventDate & {
+  title: string;
+  eventType: string;
+  ancestorName: string | null;
+  ancestorPrecall: string | null;
+  reminderDays: number;
+  remindOnDay: boolean;
+};
+
+/** Wording of today's reminder for an event, or null when none is due. */
+function getDueReminder(event: ReminderEvent, today: Date) {
+  const next = nextOccurrence(event, today);
+  if (!next) return null;
+
+  const daysUntil = daysBetween(today, next.date);
+  const isDue =
+    daysUntil === 0 ? event.remindOnDay : daysUntil === event.reminderDays;
+  if (!isDue) return null;
+
+  const when =
+    daysUntil === 0
+      ? "Hôm nay"
+      : daysUntil === 1
+        ? "Ngày mai"
+        : `Còn ${daysUntil} ngày`;
+
+  return {
+    title:
+      event.eventType === "ancestor_worship" &&
+      event.ancestorPrecall &&
+      event.ancestorName
+        ? `Giỗ ${event.ancestorPrecall} ${event.ancestorName}`
+        : event.title,
+    body: `${when} (${formatLunarDate(gregorianToLunar(next.date))})`,
+  };
+}
+
 /**
  * Get all notifications for a user based on their preferences
+ * @param today - Calendar date in Vietnam, as local midnight
  */
 export async function getNotificationsForUser(
   userId: string,
-  preferences: NotificationPreference,
+  preferences: Pick<
+    NotificationPreference,
+    "personalEvents" | "sharedEvents" | "systemEvents" | "ancestorWorshipEvents"
+  >,
+  today: Date = vietnamToday(),
 ): Promise<NotificationItem[]> {
   const notifications: NotificationItem[] = [];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
 
-  // 1. Personal Events
-  if (preferences.personalEvents) {
-    const personalEvents = await db.lunarEvent.findMany({
-      where: {
-        userId,
-        isActive: true,
-      },
+  // 1. The user's own events: giỗ and other events have separate switches
+  if (preferences.personalEvents || preferences.ancestorWorshipEvents) {
+    const events = await db.lunarEvent.findMany({
+      where: { userId, isActive: true },
     });
 
-    for (const event of personalEvents) {
-      try {
-        const gregorianDate = lunarToGregorian(
-          event.lunarYear,
-          event.lunarMonth,
-          event.lunarDay,
-        );
-        const daysUntil = Math.ceil(
-          (gregorianDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
-        );
-
-        // Check if today is the reminder day
-        if (daysUntil === event.reminderDays && daysUntil > 0) {
-          const lunarInfo = gregorianToLunar(gregorianDate);
-          notifications.push({
-            title: `📅 ${event.title}`,
-            body: `Sự kiện sẽ diễn ra sau ${daysUntil} ngày (${formatLunarDate(lunarInfo)})`,
-            eventId: event.id,
-            eventType:
-              event.eventType === "ancestor_worship" ? "ancestor" : "personal",
-            url: "/events",
-          });
-        }
-      } catch {
-        // Skip invalid dates
+    for (const event of events) {
+      const isAncestor = event.eventType === "ancestor_worship";
+      if (
+        isAncestor
+          ? !preferences.ancestorWorshipEvents
+          : !preferences.personalEvents
+      ) {
         continue;
       }
+
+      const reminder = getDueReminder(event, today);
+      if (reminder) {
+        notifications.push({
+          title: `${isAncestor ? "🙏" : "📅"} ${reminder.title}`,
+          body: reminder.body,
+          eventId: event.id,
+          eventType: isAncestor ? "ancestor" : "personal",
+          url: "/events",
+          tag: `event-${event.id}`,
+        });
+      }
     }
   }
 
-  // 2. Shared Events
+  // 2. Shared events
   if (preferences.sharedEvents) {
-    const user = await db.user.findUnique({
-      where: { id: userId },
-      select: { email: true },
+    const acceptedShares = await db.eventShare.findMany({
+      where: { status: "ACCEPTED", recipientId: userId },
+      include: { owner: { select: { name: true } } },
     });
 
-    if (user?.email) {
-      const acceptedShares = await db.eventShare.findMany({
-        where: {
-          status: "ACCEPTED",
-          OR: [
-            { recipientId: userId },
-            { recipientEmail: user.email.toLowerCase(), recipientId: null },
-          ],
-        },
-        include: {
-          owner: {
-            select: { name: true, email: true },
-          },
-        },
+    if (acceptedShares.length > 0) {
+      const ownerNames = new Map(
+        acceptedShares.map((share) => [share.ownerId, share.owner.name]),
+      );
+      const sharedEvents = await db.lunarEvent.findMany({
+        where: { userId: { in: [...ownerNames.keys()] }, isActive: true },
       });
 
-      if (acceptedShares.length > 0) {
-        const ownerIds = acceptedShares.map((share) => share.ownerId);
-        const sharedEvents = await db.lunarEvent.findMany({
-          where: {
-            userId: { in: ownerIds },
-            isActive: true,
-          },
-        });
+      for (const event of sharedEvents) {
+        if (
+          event.eventType === "ancestor_worship" &&
+          !preferences.ancestorWorshipEvents
+        ) {
+          continue;
+        }
 
-        for (const event of sharedEvents) {
-          try {
-            const gregorianDate = lunarToGregorian(
-              event.lunarYear,
-              event.lunarMonth,
-              event.lunarDay,
-            );
-            const daysUntil = Math.ceil(
-              (gregorianDate.getTime() - today.getTime()) /
-                (1000 * 60 * 60 * 24),
-            );
-
-            if (daysUntil === event.reminderDays && daysUntil > 0) {
-              const ownerName =
-                acceptedShares.find((s) => s.ownerId === event.userId)?.owner
-                  .name ?? "Someone";
-              notifications.push({
-                title: `🤝 ${event.title}`,
-                body: `Từ ${ownerName}: Sự kiện sau ${daysUntil} ngày`,
-                eventId: event.id,
-                eventType: "shared",
-                url: "/events/shared",
-              });
-            }
-          } catch {
-            continue;
-          }
+        const reminder = getDueReminder(event, today);
+        if (reminder) {
+          notifications.push({
+            title: `🤝 ${reminder.title}`,
+            body: `Từ ${ownerNames.get(event.userId) ?? "người chia sẻ"}: ${reminder.body}`,
+            eventId: event.id,
+            eventType: "shared",
+            url: "/events/shared",
+            tag: `event-${event.id}`,
+          });
         }
       }
     }
   }
 
-  // 3. System Events (Mồng 1, Rằm)
+  // 3. System events (Mồng 1, Rằm, holidays)
   if (preferences.systemEvents) {
-    const systemNotifications = await getSystemEventNotifications(today);
-    notifications.push(...systemNotifications);
+    notifications.push(...getSystemEventNotifications(today));
   }
 
   return notifications;
 }
 
 /**
- * Get system event notifications (Mồng 1, Rằm)
+ * Announce tomorrow's Mồng 1, Rằm or holiday
  */
-async function getSystemEventNotifications(
-  today: Date,
-): Promise<NotificationItem[]> {
-  const notifications: NotificationItem[] = [];
+function getSystemEventNotifications(today: Date): NotificationItem[] {
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
 
-  // DEBUG: Log timezone info
-  const utcDate = today.toISOString();
-  const vietnamFormatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
-  const vietnamDateStr = vietnamFormatter.format(today);
-  console.log(`[SYSTEM_EVENTS] Today (input param): ${utcDate}`);
-  console.log(`[SYSTEM_EVENTS] Today in Vietnam TZ: ${vietnamDateStr}`);
-  console.log(
-    `[SYSTEM_EVENTS] Today.getTime(): ${today.getTime()} (${new Date(today.getTime()).toISOString()})`,
+  const lunar = gregorianToLunar(tomorrow);
+  const holiday = getVietnameseHoliday(
+    lunar.month,
+    lunar.day,
+    tomorrow,
+    lunar.isLeapMonth,
   );
+  const month = `tháng ${lunar.month}${lunar.isLeapMonth ? " nhuận" : ""}`;
+  const base = { eventType: "system" as const, url: "/", tag: "system-event" };
 
-  // Find next Mồng 1 and Rằm
-  const nextMong1 = await findNextMong1(today);
-  const nextRam = await findNextRam(today);
-
-  // DEBUG: Log found dates
-  console.log(
-    `[SYSTEM_EVENTS] Next Mồng 1: ${nextMong1 ? nextMong1.date.toISOString() : "null"} (month ${nextMong1?.lunarMonth})`,
-  );
-  console.log(
-    `[SYSTEM_EVENTS] Next Rằm: ${nextRam ? nextRam.date.toISOString() : "null"} (month ${nextRam?.lunarMonth})`,
-  );
-
-  // Check Mồng 1 (notify 1 day before)
-  if (nextMong1) {
-    const daysUntil = Math.ceil(
-      (nextMong1.date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
-    );
-    console.log(
-      `[SYSTEM_EVENTS] Mồng 1 daysUntil: ${daysUntil} (target: ${nextMong1.date.getTime()}, today: ${today.getTime()}, diff: ${nextMong1.date.getTime() - today.getTime()}ms)`,
-    );
-    if (daysUntil === 1) {
-      console.log(`[SYSTEM_EVENTS] ✓ Mồng 1 notification WILL be sent`);
-      notifications.push({
+  if (holiday) {
+    return [
+      {
+        ...base,
+        title: `🎉 ${holiday}`,
+        body: `Ngày mai là ${holiday} (${lunar.dayName} ${month} Âm lịch)`,
+      },
+    ];
+  }
+  if (lunar.day === 1) {
+    return [
+      {
+        ...base,
         title: "🌑 Mồng 1 sắp tới",
-        body: `Ngày mai là Mồng 1 tháng ${nextMong1.lunarMonth} Âm lịch`,
-        eventType: "system",
-        url: "/calendar",
-      });
-    } else {
-      console.log(
-        `[SYSTEM_EVENTS] ✗ Mồng 1 notification skipped (daysUntil=${daysUntil}, need 1)`,
-      );
-    }
+        body: `Ngày mai là Mồng 1 ${month} Âm lịch`,
+      },
+    ];
   }
-
-  // Check Rằm (notify 1 day before)
-  if (nextRam) {
-    const daysUntil = Math.ceil(
-      (nextRam.date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
-    );
-    console.log(
-      `[SYSTEM_EVENTS] Rằm daysUntil: ${daysUntil} (target: ${nextRam.date.getTime()}, today: ${today.getTime()}, diff: ${nextRam.date.getTime() - today.getTime()}ms)`,
-    );
-    if (daysUntil === 1) {
-      console.log(`[SYSTEM_EVENTS] ✓ Rằm notification WILL be sent`);
-      notifications.push({
+  if (lunar.day === 15) {
+    return [
+      {
+        ...base,
         title: "🌕 Rằm sắp tới",
-        body: `Ngày mai là Rằm tháng ${nextRam.lunarMonth} Âm lịch`,
-        eventType: "system",
-        url: "/calendar",
-      });
-    } else {
-      console.log(
-        `[SYSTEM_EVENTS] ✗ Rằm notification skipped (daysUntil=${daysUntil}, need 1)`,
-      );
-    }
+        body: `Ngày mai là Rằm ${month} Âm lịch`,
+      },
+    ];
   }
-
-  console.log(
-    `[SYSTEM_EVENTS] Total system notifications: ${notifications.length}`,
-  );
-  return notifications;
-}
-
-/**
- * Find the next Mồng 1 (lunar day 1)
- */
-async function findNextMong1(
-  fromDate: Date,
-): Promise<{ date: Date; lunarMonth: number } | null> {
-  const currentLunar = gregorianToLunar(fromDate);
-  const currentYear = fromDate.getFullYear();
-
-  console.log(
-    `[findNextMong1] fromDate: ${fromDate.toISOString()}, currentLunar: day=${currentLunar.day}, month=${currentLunar.month}, year=${currentLunar.year}`,
-  );
-
-  // Check remaining months of current year
-  for (let month = currentLunar.month; month <= 12; month++) {
-    try {
-      const gregorianDate = lunarToGregorian(currentYear, month, 1);
-      console.log(
-        `[findNextMong1] Checking lunar month ${month}: gregorian=${gregorianDate.toISOString()}, >= fromDate? ${gregorianDate >= fromDate}`,
-      );
-      if (gregorianDate >= fromDate) {
-        console.log(
-          `[findNextMong1] Found: lunar month ${month} = ${gregorianDate.toISOString()}`,
-        );
-        return { date: gregorianDate, lunarMonth: month };
-      }
-    } catch {
-      continue;
-    }
-  }
-
-  // Check first few months of next year
-  for (let month = 1; month <= 3; month++) {
-    try {
-      const gregorianDate = lunarToGregorian(currentYear + 1, month, 1);
-      console.log(
-        `[findNextMong1] Checking lunar month ${month} (next year): gregorian=${gregorianDate.toISOString()}, >= fromDate? ${gregorianDate >= fromDate}`,
-      );
-      if (gregorianDate >= fromDate) {
-        console.log(
-          `[findNextMong1] Found: lunar month ${month} (next year) = ${gregorianDate.toISOString()}`,
-        );
-        return { date: gregorianDate, lunarMonth: month };
-      }
-    } catch {
-      continue;
-    }
-  }
-
-  console.log(`[findNextMong1] No Mồng 1 found`);
-  return null;
-}
-
-/**
- * Find the next Rằm (lunar day 15)
- */
-async function findNextRam(
-  fromDate: Date,
-): Promise<{ date: Date; lunarMonth: number } | null> {
-  const currentLunar = gregorianToLunar(fromDate);
-  const currentYear = fromDate.getFullYear();
-
-  console.log(
-    `[findNextRam] fromDate: ${fromDate.toISOString()}, currentLunar: day=${currentLunar.day}, month=${currentLunar.month}, year=${currentLunar.year}`,
-  );
-
-  // Check remaining months of current year
-  for (let month = currentLunar.month; month <= 12; month++) {
-    try {
-      const gregorianDate = lunarToGregorian(currentYear, month, 15);
-      console.log(
-        `[findNextRam] Checking lunar month ${month}: gregorian=${gregorianDate.toISOString()}, >= fromDate? ${gregorianDate >= fromDate}`,
-      );
-      if (gregorianDate >= fromDate) {
-        console.log(
-          `[findNextRam] Found: lunar month ${month} = ${gregorianDate.toISOString()}`,
-        );
-        return { date: gregorianDate, lunarMonth: month };
-      }
-    } catch {
-      continue;
-    }
-  }
-
-  // Check first few months of next year
-  for (let month = 1; month <= 3; month++) {
-    try {
-      const gregorianDate = lunarToGregorian(currentYear + 1, month, 15);
-      console.log(
-        `[findNextRam] Checking lunar month ${month} (next year): gregorian=${gregorianDate.toISOString()}, >= fromDate? ${gregorianDate >= fromDate}`,
-      );
-      if (gregorianDate >= fromDate) {
-        console.log(
-          `[findNextRam] Found: lunar month ${month} (next year) = ${gregorianDate.toISOString()}`,
-        );
-        return { date: gregorianDate, lunarMonth: month };
-      }
-    } catch {
-      continue;
-    }
-  }
-
-  console.log(`[findNextRam] No Rằm found`);
-  return null;
+  return [];
 }
 
 /**
@@ -439,8 +305,11 @@ export async function processScheduledNotifications(force = false): Promise<{
   notificationsSent: number;
   errors: number;
 }> {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = vietnamToday();
+  // The instant that day began in Vietnam (UTC+7)
+  const startOfToday = new Date(
+    Date.UTC(today.getFullYear(), today.getMonth(), today.getDate(), -7),
+  );
 
   // Build where clause based on force mode
   const whereClause: {
@@ -463,7 +332,7 @@ export async function processScheduledNotifications(force = false): Promise<{
       { lastNotifiedAt: null },
       {
         lastNotifiedAt: {
-          lt: today,
+          lt: startOfToday,
         },
       },
     ];
@@ -475,7 +344,7 @@ export async function processScheduledNotifications(force = false): Promise<{
     include: {
       user: {
         include: {
-          pushSubscription: true,
+          pushSubscriptions: true,
         },
       },
     },
@@ -487,7 +356,8 @@ export async function processScheduledNotifications(force = false): Promise<{
   let errors = 0;
 
   for (const pref of users) {
-    if (!pref.user.pushSubscription) {
+    const devices = pref.user.pushSubscriptions;
+    if (devices.length === 0) {
       console.log(
         `[CRON] User ${pref.userId} has no push subscription, skipping`,
       );
@@ -495,27 +365,47 @@ export async function processScheduledNotifications(force = false): Promise<{
     }
 
     try {
-      const notifications = await getNotificationsForUser(pref.userId, pref);
+      const notifications = await getNotificationsForUser(
+        pref.userId,
+        pref,
+        today,
+      );
 
       console.log(
         `[CRON] User ${pref.userId}: found ${notifications.length} notifications`,
       );
 
       for (const notification of notifications) {
-        const subscription: webpush.PushSubscription = {
-          endpoint: pref.user.pushSubscription.endpoint,
-          keys: {
-            p256dh: pref.user.pushSubscription.p256dh,
-            auth: pref.user.pushSubscription.auth,
-          },
-        };
+        const results = await Promise.all(
+          devices.map(async (device) => ({
+            device,
+            ...(await sendPushNotification(
+              {
+                endpoint: device.endpoint,
+                keys: { p256dh: device.p256dh, auth: device.auth },
+              },
+              {
+                title: notification.title,
+                body: notification.body,
+                eventId: notification.eventId,
+                url: notification.url,
+                tag: notification.tag,
+              },
+            )),
+          })),
+        );
 
-        const result = await sendPushNotification(subscription, {
-          title: notification.title,
-          body: notification.body,
-          eventId: notification.eventId,
-          url: notification.url,
-        });
+        for (const { device, expired } of results) {
+          if (!expired) continue;
+          await db.pushSubscription.deleteMany({ where: { id: device.id } });
+          devices.splice(devices.indexOf(device), 1);
+        }
+
+        // Reaching any device counts as delivered
+        const result = {
+          success: results.some((r) => r.success),
+          error: results.find((r) => r.error)?.error,
+        };
 
         // Log the notification
         await db.notificationLog.create({
@@ -526,7 +416,7 @@ export async function processScheduledNotifications(force = false): Promise<{
             title: notification.title,
             body: notification.body,
             success: result.success,
-            error: result.error ?? null,
+            error: result.success ? null : (result.error ?? null),
           },
         });
 
@@ -549,7 +439,7 @@ export async function processScheduledNotifications(force = false): Promise<{
         where: { userId: pref.userId },
         data: {
           lastNotifiedAt: new Date(),
-          badgeCount: unreadCount + notifications.length,
+          badgeCount: unreadCount,
         },
       });
     } catch (error) {

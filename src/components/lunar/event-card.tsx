@@ -16,8 +16,8 @@ import {
   daysUntilVietnam,
   formatVietnameseLunarDate,
   gregorianToLunar,
-  lunarToGregorian,
 } from "@/lib/lunar-calendar";
+import { nextOccurrence, vietnamToday } from "@/lib/event-occurrences";
 import { useState } from "react";
 import { PrayerPreviewDialog } from "@/components/prayers/prayer-preview-dialog";
 
@@ -29,8 +29,10 @@ interface EventCardProps {
     lunarYear: number;
     lunarMonth: number;
     lunarDay: number;
+    isLeapMonth: boolean;
     isRecurring: boolean;
     reminderDays: number;
+    remindOnDay: boolean;
     gregorianDate?: Date | null;
     lunarDateFormatted?: string;
     eventType?: string;
@@ -74,51 +76,14 @@ export function EventCard({
     }
   };
 
+  // A yearly event is shown at its next occurrence, not the year it was saved
+  const displayDate =
+    nextOccurrence(event, vietnamToday())?.date ?? event.gregorianDate ?? null;
+
   const getDaysUntilEvent = () => {
-    let targetDate = event.gregorianDate;
+    if (!displayDate) return null;
 
-    if (event.isRecurring && targetDate) {
-      const now = new Date();
-      const today = new Date(
-        now.toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }),
-      );
-      today.setHours(0, 0, 0, 0);
-
-      const targetDateObj = new Date(targetDate);
-      targetDateObj.setHours(0, 0, 0, 0);
-
-      if (targetDateObj < today) {
-        const currentYear = today.getFullYear();
-        let foundDate: Date | null = null;
-
-        for (let y = currentYear - 1; y <= currentYear + 2; y++) {
-          try {
-            const solarDate = lunarToGregorian(
-              y,
-              event.lunarMonth,
-              event.lunarDay,
-            );
-            const solarDateNormalized = new Date(solarDate);
-            solarDateNormalized.setHours(0, 0, 0, 0);
-
-            if (solarDateNormalized >= today) {
-              foundDate = solarDate;
-              break;
-            }
-          } catch {
-            continue;
-          }
-        }
-
-        if (foundDate) {
-          targetDate = foundDate;
-        }
-      }
-    }
-
-    if (!targetDate) return null;
-
-    const days = daysUntilVietnam(targetDate);
+    const days = daysUntilVietnam(displayDate);
     if (days === 0) return "Hôm nay";
     if (days === 1) return "Ngày mai";
     if (days < 0) return `${Math.abs(days)} ngày trước`;
@@ -155,32 +120,11 @@ export function EventCard({
   };
 
   const getLunarInfo = () => {
-    let targetSolarDate = event.gregorianDate || new Date();
-
-    if (event.isRecurring) {
-      const today = new Date();
-      const currentYear = today.getFullYear();
-      for (let y = currentYear - 1; y <= currentYear + 1; y++) {
-        try {
-          const solar = lunarToGregorian(y, event.lunarMonth, event.lunarDay);
-          const solarNorm = new Date(solar);
-          solarNorm.setHours(0, 0, 0, 0);
-          const todayNorm = new Date(today);
-          todayNorm.setHours(0, 0, 0, 0);
-          if (solarNorm >= todayNorm) {
-            targetSolarDate = solar;
-            break;
-          }
-        } catch {
-          continue;
-        }
-      }
-    }
-
+    const targetSolarDate = displayDate ?? new Date();
     const lunar = gregorianToLunar(targetSolarDate);
     return {
-      day: event.lunarDay,
-      month: event.lunarMonth,
+      day: lunar.day,
+      month: lunar.month,
       year: lunar.year,
       dayName: lunar.dayName,
       monthName: lunar.monthName,
@@ -266,10 +210,10 @@ export function EventCard({
               <Calendar className="h-4 w-4 flex-shrink-0" />
               <span className="min-w-0 flex-1">{getLunarDateFormatted()}</span>
             </div>
-            {event.gregorianDate && (
+            {displayDate && (
               <div className="text-muted-foreground flex items-center gap-2 pl-6 text-sm">
                 <span className="min-w-0 flex-1">
-                  {formatDate(event.gregorianDate)}
+                  {formatDate(displayDate)}
                 </span>
               </div>
             )}
@@ -316,12 +260,10 @@ export function EventCard({
               </div>
               <div className="text-muted-foreground flex items-center gap-2 text-xs">
                 <span className="truncate">{getLunarDateFormatted()}</span>
-                {event.gregorianDate && (
+                {displayDate && (
                   <>
                     <span>•</span>
-                    <span className="truncate">
-                      {formatDate(event.gregorianDate)}
-                    </span>
+                    <span className="truncate">{formatDate(displayDate)}</span>
                   </>
                 )}
               </div>
@@ -500,15 +442,18 @@ export function EventCard({
             <Calendar className="text-muted-foreground h-4 w-4" />
             <span>{getLunarDateFormatted()}</span>
           </div>
-          {event.gregorianDate && (
+          {displayDate && (
             <div className="flex items-center gap-2">
               <Calendar className="text-muted-foreground h-4 w-4" />
-              <span>{formatDate(event.gregorianDate)}</span>
+              <span>{formatDate(displayDate)}</span>
             </div>
           )}
           <div className="flex items-center gap-2">
             <Clock className="text-muted-foreground h-4 w-4" />
-            <span>Nhắc nhở {getReminderText(event.reminderDays)}</span>
+            <span>
+              Nhắc nhở {getReminderText(event.reminderDays)}
+              {event.remindOnDay && " và đúng ngày"}
+            </span>
           </div>
         </div>
       </CardContent>

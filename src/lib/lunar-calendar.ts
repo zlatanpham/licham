@@ -5,8 +5,18 @@
  * using the Vietnamese lunar calendar system with proper cultural terminology
  */
 
-import { Lunar, Solar } from "lunar-javascript";
-import { getLunar } from "chinese-lunar-calendar";
+import {
+  auspiciousHoursOf,
+  canChiOfDay,
+  canChiOfMonth,
+  canChiOfYear,
+  leapMonthOf,
+  lunarMonthLength,
+  lunarToSolar,
+  solarTermOf,
+  solarToLunar,
+  toJulianDay,
+} from "./vietnamese-lunar-core";
 
 export interface VietnameseLunarDate {
   year: number;
@@ -161,141 +171,23 @@ export function getVietnameseZodiacAnimal(year: number): string {
 }
 
 /**
- * Helper function to get Vietnamese Can Chi combination
- */
-function getVietnameseCanChi(ganZhi: string): string {
-  // First try complete Can Chi mappings
-  const canChiMap: Record<string, string> = {
-    // Complete 60-year cycle of Can Chi combinations in Vietnamese
-    甲子: "Giáp Tý",
-    乙丑: "Ất Sửu",
-    丙寅: "Bính Dần",
-    丁卯: "Đinh Mão",
-    戊辰: "Mậu Thìn",
-    己巳: "Kỷ Tỵ",
-    庚午: "Canh Ngọ",
-    辛未: "Tân Mùi",
-    壬申: "Nhâm Thân",
-    癸酉: "Quý Dậu",
-    甲戌: "Giáp Tuất",
-    乙亥: "Ất Hợi",
-    丙子: "Bính Tý",
-    丁丑: "Đinh Sửu",
-    戊寅: "Mậu Dần",
-    己卯: "Kỷ Mão",
-    庚辰: "Canh Thìn",
-    辛巳: "Tân Tỵ",
-    壬午: "Nhâm Ngọ",
-    癸未: "Quý Mùi",
-    甲申: "Giáp Thân",
-    乙酉: "Ất Dậu",
-    丙戌: "Bính Tuất",
-    丁亥: "Đinh Hợi",
-    戊子: "Mậu Tý",
-    己丑: "Kỷ Sửu",
-    庚寅: "Canh Dần",
-    辛卯: "Tân Mão",
-    壬辰: "Nhâm Thìn",
-    癸巳: "Quý Tỵ",
-    甲午: "Giáp Ngọ",
-    乙未: "Ất Mùi",
-    丙申: "Bính Thân",
-    丁酉: "Đinh Dậu",
-    戊戌: "Mậu Tuất",
-    己亥: "Kỷ Hợi",
-    庚子: "Canh Tý",
-    辛丑: "Tân Sửu",
-    壬寅: "Nhâm Dần",
-    癸卯: "Quý Mão",
-    甲辰: "Giáp Thìn",
-    乙巳: "Ất Tỵ",
-    丙午: "Bính Ngọ",
-    丁未: "Đinh Mùi",
-    戊申: "Mậu Thân",
-    己酉: "Kỷ Dậu",
-    庚戌: "Canh Tuất",
-    辛亥: "Tân Hợi",
-    壬子: "Nhâm Tý",
-    癸丑: "Quý Sửu",
-    甲寅: "Giáp Dần",
-    乙卯: "Ất Mão",
-    丙辰: "Bính Thìn",
-    丁巳: "Đinh Tỵ",
-    戊午: "Mậu Ngọ",
-    己未: "Kỷ Mùi",
-    庚申: "Canh Thân",
-    辛酉: "Tân Dậu",
-    壬戌: "Nhâm Tuất",
-    癸亥: "Quý Hợi",
-  };
-
-  // Return mapped combination if found
-  if (canChiMap[ganZhi]) {
-    return canChiMap[ganZhi];
-  }
-
-  // If not found, try individual character mapping
-  const canMap: Record<string, string> = {
-    甲: "Giáp",
-    乙: "Ất",
-    丙: "Bính",
-    丁: "Đinh",
-    戊: "Mậu",
-    己: "Kỷ",
-    庚: "Canh",
-    辛: "Tân",
-    壬: "Nhâm",
-    癸: "Quý",
-  };
-
-  const chiMap: Record<string, string> = {
-    子: "Tý",
-    丑: "Sửu",
-    寅: "Dần",
-    卯: "Mão",
-    辰: "Thìn",
-    巳: "Tỵ",
-    午: "Ngọ",
-    未: "Mùi",
-    申: "Thân",
-    酉: "Dậu",
-    戌: "Tuất",
-    亥: "Hợi",
-  };
-
-  // Try to translate character by character
-  let result = "";
-  for (const char of ganZhi) {
-    if (canMap[char]) {
-      result += canMap[char] + " ";
-    } else if (chiMap[char]) {
-      result += chiMap[char] + " ";
-    } else {
-      result += char;
-    }
-  }
-
-  return result.trim() || ganZhi;
-}
-
-/**
  * Get cultural significance for specific Vietnamese lunar dates
  */
 function getCulturalSignificance(
   month: number,
   day: number,
 ): string | undefined {
-  if (day === 1) {
-    return "Ngày Mồng 1 - Ngày đầu tháng âm lịch, thích hợp cho việc cúng lễ và khởi đầu việc mới";
-  }
-  if (day === 15) {
-    return "Ngày Rằm - Ngày trăng tròn, thích hợp cho việc cúng tổ tiên và cầu nguyện";
-  }
   if (month === 1 && day === 1) {
     return "Tết Nguyên Đán - Tết cổ truyền của người Việt Nam";
   }
   if (month === 8 && day === 15) {
     return "Tết Trung Thu - Lễ hội đoàn viên và trăng rằm tháng 8";
+  }
+  if (day === 1) {
+    return "Ngày Mồng 1 - Ngày đầu tháng âm lịch, thích hợp cho việc cúng lễ và khởi đầu việc mới";
+  }
+  if (day === 15) {
+    return "Ngày Rằm - Ngày trăng tròn, thích hợp cho việc cúng tổ tiên và cầu nguyện";
   }
   return undefined;
 }
@@ -304,43 +196,28 @@ function getCulturalSignificance(
  * Convert Gregorian date to Vietnamese Lunar date
  */
 export function gregorianToLunar(date: Date): VietnameseLunarDate {
-  // Use chinese-lunar-calendar for basic lunar date info (Vietnamese lunar calendar follows the same system)
-  const lunarInfo = getLunar(
-    date.getFullYear(),
-    date.getMonth() + 1,
-    date.getDate(),
-  );
-
-  // Use lunar-javascript for additional info like GanZhi (Can Chi in Vietnamese)
-  const solar = Solar.fromDate(date);
-  const lunarJs = solar.getLunar();
-
-  // Extract lunar year - Vietnamese lunar year follows the same calculation
-  const lunarYear = lunarJs.getYear();
-  const vietnameseAnimal = getVietnameseZodiacAnimal(lunarYear);
-  const culturalSignificance = getCulturalSignificance(
-    lunarInfo.lunarMonth,
-    lunarInfo.lunarDate,
-  );
+  const [y, m, d] = [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+  const { year, month, day, isLeapMonth } = solarToLunar(y, m, d);
 
   return {
-    year: lunarYear,
-    month: lunarInfo.lunarMonth,
-    day: lunarInfo.lunarDate,
-    monthName: getVietnameseMonthName(lunarInfo.lunarMonth),
-    dayName: getVietnameseDayName(lunarInfo.lunarDate),
-    isLeapMonth: lunarInfo.isLeap,
-    lunarPhase: getVietnameseLunarPhase(lunarInfo.lunarDate),
-    zodiacYear: getVietnameseCanChi(lunarJs.getYearInGanZhi()),
-    zodiacMonth: getVietnameseCanChi(lunarJs.getMonthInGanZhi()),
-    zodiacDay: getVietnameseCanChi(lunarJs.getDayInGanZhi()),
-    vietnameseAnimal,
-    culturalSignificance,
+    year,
+    month,
+    day,
+    monthName: getVietnameseMonthName(month),
+    dayName: getVietnameseDayName(day),
+    isLeapMonth,
+    lunarPhase: getVietnameseLunarPhase(day),
+    zodiacYear: canChiOfYear(year),
+    zodiacMonth: canChiOfMonth(year, month),
+    zodiacDay: canChiOfDay(toJulianDay(y, m, d)),
+    vietnameseAnimal: getVietnameseZodiacAnimal(year),
+    culturalSignificance: getCulturalSignificance(month, day),
   };
 }
 
 /**
- * Convert Vietnamese Lunar date to Gregorian date
+ * Convert Vietnamese Lunar date to Gregorian date.
+ * Throws when the lunar date does not exist.
  */
 export function lunarToGregorian(
   lunarYear: number,
@@ -348,15 +225,34 @@ export function lunarToGregorian(
   lunarDay: number,
   isLeapMonth = false,
 ): Date {
-  let lunar;
-  if (isLeapMonth) {
-    // For leap months, we need to handle them specially
-    lunar = Lunar.fromYmdHms(lunarYear, -lunarMonth, lunarDay, 0, 0, 0); // Negative month indicates leap month
-  } else {
-    lunar = Lunar.fromYmd(lunarYear, lunarMonth, lunarDay);
+  const date = lunarToSolar(lunarYear, lunarMonth, lunarDay, isLeapMonth);
+  if (!date) {
+    throw new Error(
+      `Invalid lunar date ${lunarDay}/${lunarMonth}${isLeapMonth ? " (leap)" : ""}/${lunarYear}`,
+    );
   }
-  const solar = lunar.getSolar();
-  return new Date(solar.getYear(), solar.getMonth() - 1, solar.getDay());
+  return date;
+}
+
+/** Month repeated in a lunar year, or null when the year has no leap month. */
+export function getLeapMonth(lunarYear: number): number | null {
+  return leapMonthOf(lunarYear);
+}
+
+/** Solar term and auspicious hours of a day. */
+export function getDayAlmanac(date: Date): {
+  solarTerm: string;
+  auspiciousHours: string[];
+} {
+  const jd = toJulianDay(
+    date.getFullYear(),
+    date.getMonth() + 1,
+    date.getDate(),
+  );
+  return {
+    solarTerm: solarTermOf(jd),
+    auspiciousHours: auspiciousHoursOf(jd),
+  };
 }
 
 /**
@@ -413,44 +309,25 @@ export function getNextImportantVietnameseLunarDate(): {
   mong1Info: VietnameseLunarDate;
   ramInfo: VietnameseLunarDate;
 } {
-  // Use Vietnam timezone for calculations
-  const today = new Date();
   const vietnamTime = new Date(
-    today.toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }),
+    new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }),
   );
-  const currentLunar = gregorianToLunar(vietnamTime);
 
-  let nextMong1: Date;
-  let nextRam: Date;
-
-  if (currentLunar.day < 15) {
-    // Next Rằm is in current month, next Mồng 1 is in next month
-    nextRam = lunarToGregorian(
-      currentLunar.year,
-      currentLunar.month,
-      15,
-      currentLunar.isLeapMonth,
+  // Scan forward from tomorrow so leap months and year ends need no special case
+  const findNext = (lunarDay: number): Date => {
+    const date = new Date(
+      vietnamTime.getFullYear(),
+      vietnamTime.getMonth(),
+      vietnamTime.getDate(),
     );
+    do {
+      date.setDate(date.getDate() + 1);
+    } while (gregorianToLunar(date).day !== lunarDay);
+    return date;
+  };
 
-    const nextMonth = currentLunar.month === 12 ? 1 : currentLunar.month + 1;
-    const nextYear =
-      currentLunar.month === 12 ? currentLunar.year + 1 : currentLunar.year;
-    nextMong1 = lunarToGregorian(nextYear, nextMonth, 1);
-  } else if (currentLunar.day === 15) {
-    // Today is Rằm - next Mồng 1 is next month, next Rằm is also next month
-    const nextMonth = currentLunar.month === 12 ? 1 : currentLunar.month + 1;
-    const nextYear =
-      currentLunar.month === 12 ? currentLunar.year + 1 : currentLunar.year;
-    nextMong1 = lunarToGregorian(nextYear, nextMonth, 1);
-    nextRam = lunarToGregorian(nextYear, nextMonth, 15);
-  } else {
-    // Past Rằm - next Mồng 1 is in next month, next Rằm is also in next month
-    const nextMonth = currentLunar.month === 12 ? 1 : currentLunar.month + 1;
-    const nextYear =
-      currentLunar.month === 12 ? currentLunar.year + 1 : currentLunar.year;
-    nextMong1 = lunarToGregorian(nextYear, nextMonth, 1);
-    nextRam = lunarToGregorian(nextYear, nextMonth, 15);
-  }
+  const nextMong1 = findNext(1);
+  const nextRam = findNext(15);
 
   return {
     mong1: nextMong1,
@@ -469,12 +346,14 @@ export function getNextImportantLunarDate(): { first: Date; fifteenth: Date } {
 /**
  * Get Vietnamese traditional holiday for a specific date
  */
-function getVietnameseHoliday(
+export function getVietnameseHoliday(
   lunarMonth: number,
   lunarDay: number,
   gregorianDate: Date,
+  isLeapMonth = false,
 ): string | undefined {
-  // Vietnamese lunar holidays
+  // Vietnamese lunar holidays (a leap month does not repeat them)
+  if (isLeapMonth) lunarMonth = 0;
   if (lunarMonth === 1 && lunarDay === 1) {
     return "Tết Nguyên Đán";
   }
@@ -483,6 +362,9 @@ function getVietnameseHoliday(
   }
   if (lunarMonth === 3 && lunarDay === 3) {
     return "Tết Hàn Thực";
+  }
+  if (lunarMonth === 3 && lunarDay === 10) {
+    return "Giỗ Tổ Hùng Vương";
   }
   if (lunarMonth === 5 && lunarDay === 5) {
     return "Tết Đoan Ngọ";
@@ -509,6 +391,9 @@ function getVietnameseHoliday(
   }
   if (month === 4 && day === 30) {
     return "Giải phóng miền Nam";
+  }
+  if (month === 5 && day === 1) {
+    return "Quốc tế Lao động";
   }
   if (month === 9 && day === 2) {
     return "Quốc khánh Việt Nam";
@@ -552,6 +437,7 @@ export function generateVietnameseCalendarMonth(
       lunarDate.month,
       lunarDate.day,
       currentDate,
+      lunarDate.isLeapMonth,
     );
 
     const isImportant = lunarDate.day === 1 || lunarDate.day === 15;
@@ -630,8 +516,8 @@ export function formatVietnameseLunarDate(
   lunarDate: VietnameseLunarDate,
   includeZodiac = false,
 ): string {
-  const monthPrefix = lunarDate.isLeapMonth ? "Năm nhuận " : "";
-  let formatted = `${lunarDate.dayName} ${monthPrefix}${lunarDate.monthName} năm ${lunarDate.year}`;
+  const leapSuffix = lunarDate.isLeapMonth ? " nhuận" : "";
+  let formatted = `${lunarDate.dayName} ${lunarDate.monthName}${leapSuffix} năm ${lunarDate.year}`;
 
   if (includeZodiac) {
     formatted += ` (${lunarDate.zodiacYear})`;
@@ -719,82 +605,10 @@ export function isSameLunarDate(date1: LunarDate, date2: LunarDate): boolean {
 }
 
 /**
- * Calculate recurring Vietnamese event dates for a year
- */
-export function calculateRecurringVietnameseEventDates(
-  baseEvent: VietnameseLunarEvent,
-  year: number,
-): Date[] {
-  if (!baseEvent.isRecurring) {
-    return [baseEvent.gregorianDate];
-  }
-
-  const dates: Date[] = [];
-  const baseLunar = baseEvent.lunarDate;
-
-  try {
-    const gregorianDate = lunarToGregorian(
-      year,
-      baseLunar.month,
-      baseLunar.day,
-      baseLunar.isLeapMonth,
-    );
-    dates.push(gregorianDate);
-  } catch (error) {
-    // Handle cases where the lunar date doesn't exist in the target year
-    console.warn(
-      `Could not calculate recurring event for year ${year}:`,
-      error,
-    );
-  }
-
-  return dates;
-}
-
-// Legacy function for backwards compatibility
-export function calculateRecurringEventDates(
-  baseEvent: LunarCalendarEvent,
-  year: number,
-): Date[] {
-  return calculateRecurringVietnameseEventDates(baseEvent, year);
-}
-
-/**
  * Get complete Vietnamese Can Chi for a given year
  */
 export function getVietnameseCanChiYear(year: number): string {
-  const can = [
-    "Giáp",
-    "Ất",
-    "Bính",
-    "Đinh",
-    "Mậu",
-    "Kỷ",
-    "Canh",
-    "Tân",
-    "Nhâm",
-    "Quý",
-  ];
-  const chi = [
-    "Tý",
-    "Sửu",
-    "Dần",
-    "Mão",
-    "Thìn",
-    "Tỵ",
-    "Ngọ",
-    "Mùi",
-    "Thân",
-    "Dậu",
-    "Tuất",
-    "Hợi",
-  ];
-
-  // Vietnamese Can Chi cycle starts from year 4 (1924 was Giáp Tý)
-  const canIndex = (year - 4) % 10;
-  const chiIndex = (year - 4) % 12;
-
-  return `${can[canIndex]} ${chi[chiIndex]}`;
+  return canChiOfYear(year);
 }
 
 // Legacy function for backwards compatibility
@@ -811,18 +625,7 @@ export function isValidVietnameseLunarDate(
   day: number,
   isLeapMonth = false,
 ): boolean {
-  try {
-    let lunar;
-    if (isLeapMonth) {
-      lunar = Lunar.fromYmdHms(year, -month, day, 0, 0, 0); // Negative month indicates leap month
-    } else {
-      lunar = Lunar.fromYmd(year, month, day);
-    }
-    lunar.getSolar(); // This will throw if invalid
-    return true;
-  } catch {
-    return false;
-  }
+  return lunarToSolar(year, month, day, isLeapMonth) !== null;
 }
 
 // Legacy function for backwards compatibility
@@ -843,18 +646,7 @@ export function getVietnameseLunarMonthLength(
   month: number,
   isLeapMonth = false,
 ): number {
-  try {
-    let lunar;
-    if (isLeapMonth) {
-      lunar = Lunar.fromYmdHms(year, -month, 1, 0, 0, 0); // Negative month indicates leap month
-    } else {
-      lunar = Lunar.fromYmd(year, month, 1);
-    }
-    const dayCount = lunar.getDayCount();
-    return dayCount || 30; // Ensure we return a number
-  } catch {
-    return 30; // Default fallback
-  }
+  return lunarMonthLength(year, month, isLeapMonth) ?? 30;
 }
 
 // Legacy function for backwards compatibility
