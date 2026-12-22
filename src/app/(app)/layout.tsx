@@ -42,6 +42,8 @@ export default function AppLayout({
             <span className="text-muted-foreground/50">•</span>
             <Link href="/features">Tính năng</Link>
             <span className="text-muted-foreground/50">•</span>
+            <Link href="/privacy">Quyền riêng tư</Link>
+            <span className="text-muted-foreground/50">•</span>
             <a
               href="https://github.com/zlatanpham/am-lich"
               target="_blank"

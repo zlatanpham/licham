@@ -27,6 +27,10 @@ import { api } from "@/trpc/react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { AuthLayout } from "@/components/auth-layout";
+import {
+  AuthDivider,
+  GoogleSignInButton,
+} from "@/components/google-sign-in-button";
 import { Users } from "lucide-react";
 
 const formSchema = z
@@ -46,6 +50,11 @@ function SignUpForm() {
   const searchParams = useSearchParams();
   const invitationToken = searchParams.get("invitation");
   const callbackUrl = searchParams.get("callbackUrl");
+  const googleCallbackUrl = invitationToken
+    ? "/sharing"
+    : callbackUrl?.startsWith("/") && !callbackUrl.startsWith("//")
+      ? callbackUrl
+      : "/";
 
   const { data: invitationInfo } =
     api.eventSharing.validateInvitationToken.useQuery(
@@ -127,6 +136,8 @@ function SignUpForm() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 px-5 pb-5">
+            <GoogleSignInButton callbackUrl={googleCallbackUrl} />
+            <AuthDivider />
             <Form {...form}>
               <form
                 onSubmit={form.handleSubmit(onSubmit)}

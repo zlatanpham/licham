@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -8,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { EditNameDialog } from "./_components/edit-name-dialog";
 import { ResetPasswordDialog } from "./_components/reset-password-dialog";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { NotificationSettings } from "@/components/notifications/notification-settings";
 import { api } from "@/trpc/react";
 import AccountPageSkeleton from "./_components/page-skeleton";
@@ -92,16 +94,50 @@ export default function AccountPage() {
             <Separator />
 
             <div className="grid gap-2">
+              <Label>Google</Label>
+              {user?.isGoogleLinked ? (
+                <p className="text-muted-foreground text-sm">
+                  Đã liên kết. Bạn có thể đăng nhập bằng Google.
+                </p>
+              ) : (
+                <>
+                  <p className="text-muted-foreground text-sm">
+                    Liên kết Google để đăng nhập không cần mật khẩu.
+                  </p>
+                  <GoogleSignInButton callbackUrl="/account">
+                    Liên kết Google
+                  </GoogleSignInButton>
+                </>
+              )}
+            </div>
+
+            <Separator />
+
+            <div className="grid gap-2">
               <Label htmlFor="password">Password</Label>
-              <p className="text-muted-foreground text-sm">
-                You can set a permanent password if you {"don't"} want to use
-                temporary login codes
-              </p>
-              <ResetPasswordDialog
-                onSuccess={async () => {
-                  await refetch();
-                }}
-              />
+              {user?.hasPassword ? (
+                <>
+                  <p className="text-muted-foreground text-sm">
+                    You can set a permanent password if you {"don't"} want to
+                    use temporary login codes
+                  </p>
+                  <ResetPasswordDialog
+                    onSuccess={async () => {
+                      await refetch();
+                    }}
+                  />
+                </>
+              ) : (
+                <p className="text-muted-foreground text-sm">
+                  Tài khoản này chưa có mật khẩu.{" "}
+                  <Link
+                    href="/forgot-password"
+                    className="text-primary hover:underline"
+                  >
+                    Đặt mật khẩu qua email
+                  </Link>
+                </p>
+              )}
             </div>
 
             <Separator />

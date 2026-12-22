@@ -69,7 +69,7 @@ Core entities for authentication and multi-tenant support:
 
 #### Authentication & Authorization
 
-- NextAuth.js with dual authentication: GitHub OAuth + email/password credentials
+- NextAuth.js with dual authentication: Google OAuth + email/password credentials
 - Automatic organization creation during user registration
 - Session-based authentication with secure session management
 - Protected routes use server-side session validation
@@ -109,8 +109,21 @@ Requires `.env` file with:
 - `DATABASE_URL` - PostgreSQL connection string
 - `AUTH_SECRET` - NextAuth session encryption key
 - `NEXTAUTH_URL` - Application URL for NextAuth callbacks
-- `AUTH_GITHUB_ID` & `AUTH_GITHUB_SECRET` - GitHub OAuth credentials (optional)
+- `AUTH_GOOGLE_ID` & `AUTH_GOOGLE_SECRET` - Google OAuth credentials (optional)
 - `RESEND_API_KEY` & `EMAIL_FROM` - Email service configuration (optional)
+
+### Vercel Access
+
+- The project is `am-lich` in the `thanh-phams-projects-70136594` Vercel team. The machine's default `vercel` login is a different account that cannot see it, so do not rely on it or run `vercel login`/`vercel logout`.
+- The access token is in Proton Pass: vault `amlich`, item `Vercel token`. Load it with `pass-cli` in the same shell command that uses it, and always pass the scope:
+
+  ```bash
+  export VERCEL_TOKEN="$(pass-cli item view --vault-name amlich --item-title 'Vercel token' --field password)"
+  vercel ls am-lich --scope thanh-phams-projects-70136594
+  ```
+
+- Never print the token, pass it as a command argument, or write it to a file (including `.env`).
+- Use this token only for the `am-lich` project.
 
 ### Development Workflow
 
@@ -126,9 +139,9 @@ Requires `.env` file with:
 - **Vitest Configuration**: Located in `vitest.config.ts` with React plugin and jsdom environment
 - **Test Setup**: `src/test/setup.ts` configures testing-library/jest-dom matchers and mocks
 - **Test Utilities**: `src/test/utils.tsx` provides custom render function with tRPC and React Query providers
-- **Example Tests**: 
+- **Example Tests**:
   - Unit tests: `src/lib/utils.test.ts` (utility functions)
-  - Component tests: `src/components/ui/button.test.tsx` (UI components)  
+  - Component tests: `src/components/ui/button.test.tsx` (UI components)
   - Integration tests: `src/server/api/routers/user.test.ts` (API logic)
   - React integration: `src/app/(protected)/account/_components/edit-name-dialog.test.tsx` (components with tRPC)
 

@@ -1,8 +1,10 @@
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { type DefaultSession, type User, type NextAuthConfig } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import GoogleProvider from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 
+import { env } from "@/env";
 import { db } from "@/server/db";
 import type { PrismaClient, User as PrismaUser } from "@prisma/client";
 
@@ -77,12 +79,31 @@ export const authConfig = {
         return user;
       },
     }),
+    // Do not enable allowDangerousEmailAccountLinking: registration never
+    // verifies emails, so anyone could pre-register someone else's address and
+    // keep access after the real owner signs in with Google. Existing users
+    // link Google from the account page instead.
+    ...(env.AUTH_GOOGLE_ID && env.AUTH_GOOGLE_SECRET
+      ? [
+          GoogleProvider({
+            clientId: env.AUTH_GOOGLE_ID,
+            clientSecret: env.AUTH_GOOGLE_SECRET,
+          }),
+        ]
+      : []),
   ],
+  pages: {
+    signIn: "/login",
+    error: "/login",
+  },
   adapter: PrismaAdapter(db),
   session: {
     strategy: "jwt", // Credentials provider requires JWT strategy
   },
   callbacks: {
+    // Shared events are matched by email, so only accept verified addresses.
+    signIn: ({ account, profile }) =>
+      account?.provider !== "google" || profile?.email_verified === true,
     jwt: async ({ token, user }) => {
       if (user) {
         token.id = user.id;

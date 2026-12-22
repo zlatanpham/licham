@@ -105,7 +105,7 @@ export const userRouter = createTRPCRouter({
 
   getUser: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
-    return ctx.db.user.findUnique({
+    const user = await ctx.db.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
@@ -113,8 +113,19 @@ export const userRouter = createTRPCRouter({
         email: true,
         emailVerified: true,
         image: true,
+        password: true,
+        Account: { where: { provider: "google" }, select: { id: true } },
       },
     });
+    if (!user) return null;
+
+    // Never send the password hash to the client
+    const { password, Account, ...profile } = user;
+    return {
+      ...profile,
+      hasPassword: !!password,
+      isGoogleLinked: Account.length > 0,
+    };
   }),
 
   resetPassword: protectedProcedure

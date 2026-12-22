@@ -72,6 +72,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Never touch auth requests: refetching the OAuth callback would spend its
+  // single-use code twice, and sessions must not be cached
+  if (new URL(request.url).pathname.startsWith("/api/auth/")) {
+    return;
+  }
+
   // Handle version.json specially - always fetch fresh, never cache
   if (request.url.includes("/version.json")) {
     event.respondWith(

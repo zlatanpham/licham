@@ -77,7 +77,7 @@ describe("LoginDialog", () => {
       screen.getByRole("heading", { name: "Đăng nhập" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Đăng nhập bằng email và mật khẩu của bạn"),
+      screen.getByText("Đăng nhập bằng Google hoặc email và mật khẩu của bạn"),
     ).toBeInTheDocument();
   });
 

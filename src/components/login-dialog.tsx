@@ -26,6 +26,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useSession } from "next-auth/react";
+import {
+  AuthDivider,
+  GoogleSignInButton,
+} from "@/components/google-sign-in-button";
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
@@ -76,10 +80,12 @@ export function LoginDialog({ children }: LoginDialogProps) {
         <DialogHeader>
           <DialogTitle>Đăng nhập</DialogTitle>
           <DialogDescription>
-            Đăng nhập bằng email và mật khẩu của bạn
+            Đăng nhập bằng Google hoặc email và mật khẩu của bạn
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
+          <GoogleSignInButton />
+          <AuthDivider />
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField

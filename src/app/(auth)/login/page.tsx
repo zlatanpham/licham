@@ -27,6 +27,11 @@ import {
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import { AuthLayout } from "@/components/auth-layout";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AuthDivider,
+  GoogleSignInButton,
+} from "@/components/google-sign-in-button";
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Địa chỉ email không hợp lệ." }),
@@ -39,11 +44,21 @@ const isValidCallbackUrl = (url: string) => {
   return url.startsWith("/") && !url.startsWith("//");
 };
 
+const getAuthErrorMessage = (error: string, isSignedIn: boolean) => {
+  if (error === "OAuthAccountNotLinked") {
+    return isSignedIn
+      ? "Tài khoản Google này đã được liên kết với một người dùng khác."
+      : "Email này đã có tài khoản. Hãy đăng nhập bằng mật khẩu, sau đó vào trang Tài khoản để liên kết Google.";
+  }
+  return "Đăng nhập không thành công. Vui lòng thử lại.";
+};
+
 function LoginForm() {
   const [isPending, startTransition] = useTransition();
-  const { update } = useSession();
+  const { update, status } = useSession();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl");
+  const authError = searchParams.get("error");
   const safeCallbackUrl =
     callbackUrl && isValidCallbackUrl(callbackUrl) ? callbackUrl : "/";
 
@@ -87,6 +102,15 @@ function LoginForm() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 px-5 pb-5">
+            {authError && status !== "loading" && (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {getAuthErrorMessage(authError, status === "authenticated")}
+                </AlertDescription>
+              </Alert>
+            )}
+            <GoogleSignInButton callbackUrl={safeCallbackUrl} />
+            <AuthDivider />
             <Form {...form}>
               <form
                 onSubmit={form.handleSubmit(onSubmit)}
